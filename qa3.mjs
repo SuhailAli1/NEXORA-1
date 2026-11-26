@@ -1,0 +1,23 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const errors=[];
+const d = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+d.on('pageerror', e=>errors.push(e.message));
+await d.goto('http://localhost:4173/', {waitUntil:'networkidle'});
+await d.getByRole('button',{name:'Open dashboard'}).click(); await d.waitForTimeout(500);
+await d.getByRole('button',{name:/Live Monitor/i}).first().click(); await d.waitForTimeout(800);
+await d.screenshot({path:'qa-shots/dash-live2.png'});
+await d.getByRole('button',{name:/Genuine emergency/i}).first().click(); await d.waitForTimeout(700);
+await d.screenshot({path:'qa-shots/dash-live-safe.png'});
+const m = await browser.newPage({ viewport:{width:390,height:844} });
+await m.goto('http://localhost:4173/',{waitUntil:'networkidle'});
+await m.locator('#scenarios').scrollIntoViewIfNeeded(); await m.waitForTimeout(600);
+await m.screenshot({path:'qa-shots/m-scen2.png'});
+await m.getByRole('button',{name:/Genuine emergency/i}).first().click(); await m.waitForTimeout(500);
+await m.screenshot({path:'qa-shots/m-scen-safe.png'});
+// hero product zoom
+await d.goto('http://localhost:4173/',{waitUntil:'networkidle'});
+await d.evaluate(()=>window.scrollTo(0,700)); await d.waitForTimeout(800);
+await d.screenshot({path:'qa-shots/hero-product.png'});
+console.log('ERRORS',errors);
+await browser.close();

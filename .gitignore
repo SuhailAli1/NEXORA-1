@@ -1,0 +1,49 @@
+# Node.js
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment variables & secrets
+.env
+.env.*.local
+*.pem
+
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.venv/
+
+# Audio user uploads & temp databases (keep code clean)
+backend/uploads/REC-*.mp3
+backend/uploads/REC-*.wav
+backend/uploads/REC-*.m4a
+backend/uploads/REC-*.aac
+backend/uploads/REC-*.ogg
+backend/uploads/REC-*.flac
+backend/uploads/REC-*.webm
+
+# SQLite databases (exclude local runtime database from Git if sensitive)
+# incidents.db
+
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs & temporary files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+qa-shots/
+
