@@ -10,6 +10,7 @@ import {
   Lock,
   Menu,
   Moon,
+  Radio,
   Search,
   Shield,
   ShieldCheck,
@@ -26,12 +27,14 @@ import { UploadPage } from "./pages/UploadPage";
 import { ReportPage } from "./pages/ReportPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { SettingsPage } from "./pages/Settings";
+import { LiveAnalysisPage } from "./pages/LiveAnalysisPage";
 
-export type DashboardTab = "overview" | "upload" | "report" | "history" | "settings";
+export type DashboardTab = "overview" | "upload" | "live" | "report" | "history" | "settings";
 
 const TABS: { id: DashboardTab; label: string; icon: typeof Activity }[] = [
   { id: "overview", label: "Dashboard", icon: Activity },
   { id: "upload", label: "Upload & Audit", icon: Upload },
+  { id: "live", label: "Live Analysis", icon: Radio },
   { id: "history", label: "Analysis Archive", icon: History },
   { id: "settings", label: "SecOps Controls", icon: SlidersHorizontal },
 ];
@@ -299,6 +302,12 @@ export function DashboardApp({
             <UploadPage
               onAnalysisComplete={(recId) => openReport(recId)}
               onCancel={() => go("overview")}
+            />
+          )}
+
+          {tab === "live" && (
+            <LiveAnalysisPage
+              onExit={() => go("overview")}
             />
           )}
 

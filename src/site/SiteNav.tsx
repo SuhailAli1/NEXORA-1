@@ -1,4 +1,4 @@
-import { ArrowRight, Menu, Paintbrush, X } from "lucide-react";
+import { ArrowRight, Menu, Paintbrush, Radio, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "../utils/cn";
 import { Button, Logo } from "../components/ui";
@@ -15,11 +15,13 @@ export function SiteNav({
   currentPage = "home",
   onNavigate,
   onOpenApp,
+  onOpenLive,
   onOpenTheme,
 }: {
   currentPage?: string;
   onNavigate?: (page: string) => void;
   onOpenApp: () => void;
+  onOpenLive?: () => void;
   onOpenTheme?: () => void;
 }) {
   const [scrolled, setScrolled] = useState(false);
@@ -85,6 +87,19 @@ export function SiteNav({
           </nav>
 
           <div className="flex items-center gap-2">
+            {onOpenLive && (
+              <button
+                type="button"
+                data-magnetic
+                onClick={onOpenLive}
+                title="Open Live Conversation Analysis Demo"
+                className="flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-3.5 py-1.5 text-[11px] font-semibold text-emerald-300 transition-all hover:scale-105 active:scale-95 shadow-sm"
+              >
+                <Radio className="h-3.5 w-3.5 text-emerald-400 animate-pulse" />
+                <span className="inline">Live Demo</span>
+              </button>
+            )}
+
             {onOpenTheme && (
               <button
                 type="button"
@@ -189,6 +204,19 @@ export function SiteNav({
             </div>
 
             <div className="mt-4 border-t pt-3 space-y-2" style={{ borderColor: "var(--color-border)" }}>
+              {onOpenLive && (
+                <Button
+                  icon={<Radio className="h-3.5 w-3.5 text-emerald-400" />}
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenLive();
+                  }}
+                  className="w-full justify-center bg-emerald-600 hover:bg-emerald-500 text-white"
+                >
+                  Live Analysis (Demo)
+                </Button>
+              )}
+
               <Button
                 icon={<ArrowRight className="h-3.5 w-3.5" />}
                 onClick={() => {
@@ -197,7 +225,7 @@ export function SiteNav({
                 }}
                 className="w-full justify-center"
               >
-                Experience Live Demo
+                Open Dashboard
               </Button>
             </div>
           </div>

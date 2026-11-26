@@ -14,7 +14,7 @@ import { InitialLoadingScreen, TopNavigationLaser } from "./components/PageTrans
 export type PageRoute = "home" | "technology" | "scenarios" | "privacy";
 export type ViewMode = "site" | "app" | "theme";
 
-const VALID_TABS: DashboardTab[] = ["overview", "upload", "report", "history", "settings"];
+const VALID_TABS: DashboardTab[] = ["overview", "upload", "live", "report", "history", "settings"];
 
 export default function App() {
   const [view, setView] = useState<ViewMode>("site");
@@ -124,6 +124,7 @@ export default function App() {
                   currentPage={page}
                   onNavigate={navigateTo}
                   onOpenApp={() => openApp("upload")}
+                  onOpenLive={() => openApp("live")}
                   onOpenTheme={openTheme}
                 />
 

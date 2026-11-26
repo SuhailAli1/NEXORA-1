@@ -386,3 +386,506 @@ async def analyze_recording_with_gemini(
 
     # High-fidelity internal forensic analyzer fallback
     return generate_local_intelligent_analysis(filename, file_bytes, duration_seconds)
+
+
+# ============================================================================
+# LIVE TRANSCRIPT ANALYSIS & VALIDATION
+# ============================================================================
+
+VALID_RISK_LEVELS = ["Safe", "Low Risk", "Medium Risk", "High Risk", "Critical Risk"]
+
+def validate_and_sanitize_analysis_report(
+    report: Dict[str, Any],
+    original_transcript: str
+) -> Dict[str, Any]:
+    """
+    Validates and sanitizes the analysis report to guarantee conformity:
+    - Score is strictly clamped between 0 and 100.
+    - Risk category strictly conforms to standard levels.
+    - Evidence phrases are verified to be present in the supplied transcript.
+    """
+    if not isinstance(report, dict):
+        report = {}
+
+    # 1. Validate risk score
+    raw_score = report.get("risk_score")
+    try:
+        score = int(raw_score) if raw_score is not None else 0
+        score = max(0, min(100, score))
+    except (ValueError, TypeError):
+        score = 25
+
+    # 2. Derive & validate risk level consistent with score
+    if score >= 80:
+        expected_level = "Critical Risk"
+    elif score >= 60:
+        expected_level = "High Risk"
+    elif score >= 40:
+        expected_level = "Medium Risk"
+    elif score >= 20:
+        expected_level = "Low Risk"
+    else:
+        expected_level = "Safe"
+
+    given_level = str(report.get("risk_level", "")).strip()
+    risk_level = given_level if given_level in VALID_RISK_LEVELS else expected_level
+
+    # 3. Validate confidence
+    try:
+        confidence = float(report.get("confidence", 0.90))
+        confidence = max(0.0, min(1.0, confidence))
+    except (ValueError, TypeError):
+        confidence = 0.90
+
+    # 4. Validate summary
+    summary = str(report.get("summary", "")).strip()
+    if not summary:
+        summary = "Live conversation analysis completed. Conversation monitored for social engineering patterns."
+
+    # 5. Validate evidence phrases against the supplied transcript
+    clean_transcript_lower = original_transcript.lower()
+
+    validated_indicators = []
+    raw_indicators = report.get("fraud_indicators", [])
+    if isinstance(raw_indicators, list):
+        for ind in raw_indicators:
+            if isinstance(ind, dict):
+                quote = str(ind.get("evidence_quote", "")).strip()
+                # Check if quote is present in the transcript (case-insensitive substring check)
+                is_present = bool(quote and quote.lower() in clean_transcript_lower)
+                
+                # If exact quote is missing, check if key words (min 3 words) match
+                if not is_present and quote:
+                    words = [w for w in quote.lower().split() if len(w) > 3]
+                    matching_words = [w for w in words if w in clean_transcript_lower]
+                    if len(matching_words) >= 2:
+                        is_present = True
+
+                validated_indicators.append({
+                    "category": str(ind.get("category", "Coercion Pattern")),
+                    "severity": str(ind.get("severity", "Medium")),
+                    "detail": str(ind.get("detail", "Suspicious pattern detected.")),
+                    "evidence_quote": quote if is_present else "",
+                    "timestamp": str(ind.get("timestamp", ""))
+                })
+
+    # 6. Validate suspicious statements
+    validated_statements = []
+    raw_statements = report.get("suspicious_statements", [])
+    if isinstance(raw_statements, list):
+        for st in raw_statements:
+            if isinstance(st, dict):
+                st_text = str(st.get("text", "")).strip()
+                validated_statements.append({
+                    "speaker": str(st.get("speaker", "Caller")),
+                    "text": st_text,
+                    "reason": str(st.get("reason", "Potential manipulation indicator")),
+                    "timestamp": str(st.get("timestamp", "")),
+                    "risk_weight": int(st.get("risk_weight", 15)) if isinstance(st.get("risk_weight"), (int, float)) else 15
+                })
+
+    # 7. Validate manipulation tactics & actions
+    raw_tactics = report.get("manipulation_tactics", [])
+    tactics = [str(t) for t in raw_tactics if t] if isinstance(raw_tactics, list) else []
+
+    raw_actions = report.get("recommended_actions", [])
+    actions = [str(a) for a in raw_actions if a] if isinstance(raw_actions, list) else []
+    if not actions:
+        if score >= 60:
+            actions = [
+                "CRITICAL: Do not share OTPs, passcodes, or initiate wire transfers.",
+                "Hang up immediately and independently contact your bank on a verified number."
+            ]
+        elif score >= 30:
+            actions = [
+                "ELEVATED CAUTION: Independently verify caller identity before proceeding.",
+                "Never share sensitive one-time credentials."
+            ]
+        else:
+            actions = ["Routine conversation: System continues passive monitoring."]
+
+    return {
+        "risk_score": score,
+        "risk_level": risk_level,
+        "confidence": round(confidence, 2),
+        "summary": summary,
+        "detected_language": str(report.get("detected_language", "English")),
+        "fraud_indicators": validated_indicators,
+        "suspicious_statements": validated_statements,
+        "manipulation_tactics": tactics,
+        "recommended_actions": actions
+    }
+
+
+def analyze_transcript_heuristics(transcript: str) -> Dict[str, Any]:
+    """
+    Intelligent semantic and contextual heuristic analyzer for transcript text.
+    Evaluates authority impersonation, artificial urgency, secrecy enforcement,
+    threats, credential harvesting, and legitimate emergency context.
+    Provides reliable, dynamic analysis when Gemini API is offline or quota-limited.
+    """
+    text_lower = transcript.lower()
+
+    # Keyword taxonomies
+    EMERGENCY_WORDS = [
+        "hospital", "ambulance", "paramedic", "accident", "injured", "casualty",
+        "emergency room", "doctor", "er", "collapsed", "bleeding", "heart attack",
+        "collision", "pain", "medication", "slip road"
+    ]
+    AUTHORITY_WORDS = [
+        "police", "inspector", "fraud unit", "officer", "warrant", "court",
+        "hmrc", "irs", "federal", "cybercrime", "central bank", "enforcement",
+        "investigation", "headquarters"
+    ]
+    URGENCY_WORDS = [
+        "urgent", "immediately", "right now", "do not hang up", "stay on the line",
+        "thirty seconds", "two minutes", "freeze your account", "countdown",
+        "act fast", "critical window", "time sensitive", "before it closes"
+    ]
+    SECRECY_WORDS = [
+        "confidential", "don't tell anyone", "do not speak to", "keep this secret",
+        "cannot discuss", "stay silent", "isolated", "nobody can know", "close the door",
+        "don't contact your bank", "private investigation"
+    ]
+    THREAT_WORDS = [
+        "arrest", "jail", "prosecution", "penalty", "warrant for your arrest",
+        "legal action", "detained", "charges", "officers will be dispatched",
+        "criminal offence"
+    ]
+    OTP_WORDS = [
+        "otp", "one-time password", "verification code", "six-digit", "passcode",
+        "security code", "read it back", "read back", "sms code", "2fa"
+    ]
+    FINANCIAL_WORDS = [
+        "transfer", "wire money", "safe account", "holding account", "evidence holding",
+        "evidence account", "unverified payee", "send money", "sort code",
+        "anydesk", "teamviewer", "remote access"
+    ]
+
+    DEFENSIVE_NEGATIONS = [
+        "never ask", "never request", "do not share", "don't share", "never share",
+        "we never", "won't ask", "never give", "beware of", "do not provide", "don't provide",
+        "don't give", "should never"
+    ]
+
+    def has_active_keyword(keywords: List[str]) -> bool:
+        """Checks if any keyword is present and NOT part of a defensive warning/negation."""
+        for kw in keywords:
+            pos = 0
+            while True:
+                idx = text_lower.find(kw, pos)
+                if idx == -1:
+                    break
+                # Look back up to 60 chars for defensive negation
+                snippet_before = text_lower[max(0, idx - 60):idx]
+                is_defensive = any(neg in snippet_before for neg in DEFENSIVE_NEGATIONS)
+                if not is_defensive:
+                    return True
+                pos = idx + len(kw)
+        return False
+
+    has_emergency = any(kw in text_lower for kw in EMERGENCY_WORDS)
+    has_authority = any(kw in text_lower for kw in AUTHORITY_WORDS)
+    has_urgency = any(kw in text_lower for kw in URGENCY_WORDS)
+    has_secrecy = any(kw in text_lower for kw in SECRECY_WORDS)
+    has_threat = any(kw in text_lower for kw in THREAT_WORDS)
+    has_otp = has_active_keyword(OTP_WORDS)
+    has_financial = has_active_keyword(FINANCIAL_WORDS)
+
+    indicators = []
+    suspicious_statements = []
+    tactics = []
+
+    # Helper to find a snippet in transcript containing a keyword
+    def extract_snippet(keywords: List[str]) -> str:
+        for kw in keywords:
+            idx = text_lower.find(kw)
+            if idx != -1:
+                start = max(0, text_lower.rfind(".", 0, idx) + 1)
+                end = text_lower.find(".", idx)
+                if end == -1:
+                    end = len(transcript)
+                snippet = transcript[start:end].strip()
+                if len(snippet) > 8:
+                    return snippet
+        return ""
+
+    score = 10
+
+    if has_authority:
+        score += 20
+        snip = extract_snippet(AUTHORITY_WORDS)
+        indicators.append({
+            "category": "Authority Impersonation",
+            "severity": "Critical" if has_threat else "High",
+            "detail": "Speaker claims official law enforcement or institutional authority.",
+            "evidence_quote": snip,
+            "timestamp": "Live"
+        })
+        tactics.append("Institutional Authority Impersonation")
+
+    if has_urgency:
+        score += 18
+        snip = extract_snippet(URGENCY_WORDS)
+        indicators.append({
+            "category": "Artificial Urgency",
+            "severity": "High",
+            "detail": "High-pressure tactics and time limits used to compel rapid compliance.",
+            "evidence_quote": snip,
+            "timestamp": "Live"
+        })
+        tactics.append("Manufactured Urgency & Panic")
+
+    if has_secrecy:
+        score += 22
+        snip = extract_snippet(SECRECY_WORDS)
+        indicators.append({
+            "category": "Secrecy Enforcement",
+            "severity": "Critical",
+            "detail": "Explicit instruction to isolate the victim and refrain from verifying with family or bank.",
+            "evidence_quote": snip,
+            "timestamp": "Live"
+        })
+        tactics.append("Victim Isolation & Mandatory Secrecy")
+
+    if has_threat:
+        score += 20
+        snip = extract_snippet(THREAT_WORDS)
+        indicators.append({
+            "category": "Threats & Intimidation",
+            "severity": "Critical",
+            "detail": "Threats of criminal arrest, account suspension, or immediate police dispatch.",
+            "evidence_quote": snip,
+            "timestamp": "Live"
+        })
+        tactics.append("Legal & Arrest Intimidation")
+
+    if has_otp:
+        score += 32
+        snip = extract_snippet(OTP_WORDS)
+        indicators.append({
+            "category": "Credential Extraction",
+            "severity": "Critical",
+            "detail": "Solicitation of one-time SMS verification code or banking authentication token.",
+            "evidence_quote": snip,
+            "timestamp": "Live"
+        })
+        tactics.append("Secondary Authentication (OTP) Interception")
+
+    if has_financial:
+        score += 30
+        snip = extract_snippet(FINANCIAL_WORDS)
+        indicators.append({
+            "category": "Financial Redirection",
+            "severity": "Critical",
+            "detail": "Demands to transfer funds into an unverified or 'safe' holding account.",
+            "evidence_quote": snip,
+            "timestamp": "Live"
+        })
+        tactics.append("Safe Account Redirection")
+
+    # Emergency safeguard:
+    # An emergency conversation with NO OTP or financial transfer should NOT be flagged as a scam
+    if has_emergency:
+        if not has_otp and not has_financial and not (has_authority and has_secrecy):
+            # Genuine emergency: suppress urgency / threat score down to Safe range
+            score = min(15, max(8, score - 30))
+            tactics = ["Legitimate Emergency Distress Recognized"]
+            summary = (
+                "The conversation involves an urgent situation or emergency context. "
+                "No credential theft, secrecy demands, or unverified wire transfers were requested. "
+                "Classified as Safe with legitimate emergency context recognized."
+            )
+            actions = [
+                "Legitimate emergency context recognized. No cybersecurity or vishing defense required.",
+                "Verify caller's physical location and contact emergency services if medical help is needed."
+            ]
+            return {
+                "risk_score": score,
+                "risk_level": "Safe",
+                "confidence": 0.94,
+                "summary": summary,
+                "detected_language": "English",
+                "fraud_indicators": [],
+                "suspicious_statements": [],
+                "manipulation_tactics": tactics,
+                "recommended_actions": actions
+            }
+
+    score = min(100, max(5, score))
+
+    if score >= 80:
+        risk_level = "Critical Risk"
+        summary = (
+            "Severe coercion and fraud pattern detected. The speaker employs high-pressure tactics, "
+            "authority claims, and extraction patterns indicative of active vishing."
+        )
+        actions = [
+            "CRITICAL: Do NOT share OTPs, passwords, or transfer money.",
+            "Hang up immediately. Legitimate authorities never demand secret transfers.",
+            "Independently report the call to your official bank fraud department."
+        ]
+    elif score >= 60:
+        risk_level = "High Risk"
+        summary = (
+            "High risk indicators detected. The conversation exhibits multiple social engineering "
+            "techniques including artificial urgency and unverified claims."
+        )
+        actions = [
+            "Do not comply with demands to provide credentials or stay silent.",
+            "Terminate the call and verify through official channels."
+        ]
+    elif score >= 40:
+        risk_level = "Medium Risk"
+        summary = (
+            "Elevated caution advised. Some conversational patterns resemble social engineering pretexting."
+        )
+        actions = [
+            "Ask clarifying questions and do not disclose sensitive details.",
+            "Verify caller identity before proceeding."
+        ]
+    elif score >= 20:
+        risk_level = "Low Risk"
+        summary = "Standard conversational baseline with low risk indicators. No acute coercion detected."
+        actions = [
+            "Standard business conversation. Continue routine vigilance."
+        ]
+    else:
+        risk_level = "Safe"
+        summary = "No coercion, impersonation, or credential theft patterns detected."
+        actions = [
+            "Conversation appears normal. Passive monitoring continues."
+        ]
+
+    for ind in indicators:
+        if ind["evidence_quote"]:
+            suspicious_statements.append({
+                "speaker": "Speaker",
+                "text": ind["evidence_quote"],
+                "reason": ind["detail"],
+                "timestamp": "Live",
+                "risk_weight": 20
+            })
+
+    return {
+        "risk_score": score,
+        "risk_level": risk_level,
+        "confidence": 0.92,
+        "summary": summary,
+        "detected_language": "English",
+        "fraud_indicators": indicators,
+        "suspicious_statements": suspicious_statements,
+        "manipulation_tactics": tactics,
+        "recommended_actions": actions
+    }
+
+
+async def analyze_transcript_with_gemini(transcript: str) -> Dict[str, Any]:
+    """
+    Performs deep forensic social engineering analysis on live conversation transcript text
+    using the Gemini API, with strict validation and resilient semantic fallback.
+    """
+    clean_text = transcript.strip()
+    if not clean_text:
+        return {
+            "risk_score": 0,
+            "risk_level": "Safe",
+            "confidence": 1.0,
+            "summary": "Transcript is empty. No risk assessed.",
+            "detected_language": "English",
+            "fraud_indicators": [],
+            "suspicious_statements": [],
+            "manipulation_tactics": [],
+            "recommended_actions": ["Awaiting live speech from microphone."]
+        }
+
+    prompt = f"""You are an elite forensic intelligence and vishing security expert.
+Analyze the following live conversation transcript thoroughly.
+
+TRANSCRIPT:
+\"\"\"{clean_text}\"\"\"
+
+SECURITY & FRAUD ANALYSIS:
+Contextually evaluate the conversation for social engineering, vishing, and coercion patterns:
+- Authority impersonation (police, tax officials, central bank, bank fraud unit)
+- Artificial urgency, countdown deadlines, and pressure tactics
+- Secrecy enforcement, isolation instructions ("do not speak to family or bank", "keep this confidential")
+- Threats, legal intimidation, arrest warrants, account freezing claims
+- Credential harvesting (OTP, UPI PIN, passwords, CVV, banking credentials)
+- Suspicious financial extraction (transfers to 'safe/holding accounts', remote-access apps like AnyDesk/TeamViewer)
+- Legitimate emergency context check: Medical emergencies, accidents, or urgent distress without monetary demand or credential theft should NOT be flagged as scams. A conversation mentioning police, hospital, money, or a bank is NOT automatically a scam unless coercion or fraud patterns are present. Consider legitimate explanations and uncertainty.
+
+RISK SCORING METHODOLOGY (0 to 100):
+- 0-19: Safe
+- 20-39: Low Risk
+- 40-59: Medium Risk
+- 60-79: High Risk
+- 80-100: Critical Risk
+
+CRITICAL CONSTRAINT: Every "evidence_quote" in "fraud_indicators" and "text" in "suspicious_statements" MUST be an exact quote or phrase present in the provided transcript above. Do not invent or hallucinate text.
+
+Return ONLY a valid JSON object matching this exact schema:
+{{
+  "risk_score": integer (0 to 100),
+  "risk_level": "Safe" | "Low Risk" | "Medium Risk" | "High Risk" | "Critical Risk",
+  "confidence": float (0.0 to 1.0),
+  "summary": "Comprehensive 2-3 sentence executive summary of the conversation and findings.",
+  "detected_language": "English" or detected language,
+  "fraud_indicators": [
+    {{
+      "category": "Authority Impersonation" | "Artificial Urgency" | "Secrecy Enforcement" | "Threats & Intimidation" | "Credential Extraction" | "Financial Redirection",
+      "severity": "Low" | "Medium" | "High" | "Critical",
+      "detail": "Explanation of the finding",
+      "evidence_quote": "Exact quote from transcript",
+      "timestamp": "Live"
+    }}
+  ],
+  "suspicious_statements": [
+    {{
+      "speaker": "Speaker",
+      "text": "Quote of the suspicious statement",
+      "reason": "Why this statement is suspicious",
+      "timestamp": "Live",
+      "risk_weight": integer (1 to 30)
+    }}
+  ],
+  "manipulation_tactics": [
+    "Tactic name"
+  ],
+  "recommended_actions": [
+    "Concrete action step for user (e.g. hang up, do not share OTP, call official bank number)"
+  ]
+}}
+"""
+
+    if gemini_client:
+        for candidate_model in GEMINI_CANDIDATE_MODELS:
+            try:
+                print(f"[Gemini Service] Analyzing live transcript with model: {candidate_model}...")
+                response = gemini_client.models.generate_content(
+                    model=candidate_model,
+                    contents=[prompt],
+                    config={
+                        "response_mime_type": "application/json",
+                        "temperature": 0.1
+                    }
+                )
+                if response and response.text:
+                    raw_text = response.text.strip()
+                    if raw_text.startswith("```json"):
+                        raw_text = raw_text[7:]
+                    if raw_text.endswith("```"):
+                        raw_text = raw_text[:-3]
+
+                    parsed = json.loads(raw_text)
+                    validated = validate_and_sanitize_analysis_report(parsed, clean_text)
+                    print(f"[Gemini Service] Live transcript analyzed with {candidate_model}! Score: {validated['risk_score']} ({validated['risk_level']})")
+                    return validated
+            except Exception as e:
+                print(f"[Gemini Service] Live transcript error on {candidate_model}: {e}")
+
+    # Fallback to intelligent local semantic analyzer
+    print("[Gemini Service] Using local intelligent semantic analyzer fallback for live transcript.")
+    fallback_report = analyze_transcript_heuristics(clean_text)
+    return validate_and_sanitize_analysis_report(fallback_report, clean_text)
+

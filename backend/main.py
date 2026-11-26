@@ -8,7 +8,8 @@ import uuid
 import asyncio
 from pathlib import Path
 from typing import Dict, List, Optional
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, status, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel, Field
+from fastapi import FastAPI, Request, UploadFile, File, Form, HTTPException, status, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from dotenv import load_dotenv
@@ -21,7 +22,12 @@ for _p in [str(_repo_dir), str(_backend_dir)]:
         sys.path.insert(0, _p)
 
 try:
-    from backend.gemini_service import analyze_recording_with_gemini, GEMINI_API_KEY, GEMINI_MODEL
+    from backend.gemini_service import (
+        analyze_recording_with_gemini,
+        analyze_transcript_with_gemini,
+        GEMINI_API_KEY,
+        GEMINI_MODEL
+    )
     from backend.database import (
         UPLOADS_DIR,
         create_recording_entry,
@@ -33,7 +39,12 @@ try:
         delete_recording_entry
     )
 except ImportError:
-    from gemini_service import analyze_recording_with_gemini, GEMINI_API_KEY, GEMINI_MODEL
+    from gemini_service import (
+        analyze_recording_with_gemini,
+        analyze_transcript_with_gemini,
+        GEMINI_API_KEY,
+        GEMINI_MODEL
+    )
     from database import (
         UPLOADS_DIR,
         create_recording_entry,
@@ -126,6 +137,80 @@ async def get_stats():
 async def get_history():
     """Returns list of all analyzed recordings and reports."""
     return get_all_recordings()
+
+
+# ============================================================================
+# LIVE CONVERSATION TRANSCRIPT ANALYSIS (DEMO)
+# ============================================================================
+
+class LiveAnalysisRequest(BaseModel):
+    transcript: str = Field(..., description="Running live conversation transcript text")
+
+# Simple in-memory per-IP rate limiter (max 15 requests per 60 seconds)
+_RATE_LIMIT_WINDOW_SECONDS = 60
+_MAX_REQUESTS_PER_WINDOW = 15
+_ip_request_timestamps: Dict[str, List[float]] = {}
+
+def check_ip_rate_limit(client_ip: str):
+    now = time.time()
+    timestamps = _ip_request_timestamps.get(client_ip, [])
+    # Filter out timestamps outside the active window
+    valid_timestamps = [t for t in timestamps if now - t < _RATE_LIMIT_WINDOW_SECONDS]
+    
+    if len(valid_timestamps) >= _MAX_REQUESTS_PER_WINDOW:
+        _ip_request_timestamps[client_ip] = valid_timestamps
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Rate limit exceeded. Live analysis is limited to 15 requests per minute. Please wait."
+        )
+    
+    valid_timestamps.append(now)
+    _ip_request_timestamps[client_ip] = valid_timestamps
+
+
+@app.post("/api/analyze-live")
+async def analyze_live_transcript(request_data: LiveAnalysisRequest, request: Request):
+    """
+    FR4: Real-time live conversation risk assessment endpoint.
+    Receives current running transcript text, evaluates risk against social
+    engineering and coercion patterns with Gemini AI, and returns a verified forensic report.
+    Privacy guarantee (FR7): Audio is not stored, live sessions are not written to incidents.db,
+    and transcripts are not logged.
+    """
+    start_time = time.time()
+    client_ip = request.client.host if request.client else "unknown"
+
+    # Enforce server-side rate limit
+    check_ip_rate_limit(client_ip)
+
+    # Validate transcript input
+    transcript = request_data.transcript
+    if not transcript or not transcript.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Transcript text cannot be empty."
+        )
+
+    MAX_TRANSCRIPT_CHARS = 4000
+    if len(transcript) > MAX_TRANSCRIPT_CHARS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Transcript exceeds maximum allowed length of {MAX_TRANSCRIPT_CHARS} characters (received {len(transcript)})."
+        )
+
+    try:
+        report = await analyze_transcript_with_gemini(transcript)
+        duration_ms = round((time.time() - start_time) * 1000, 1)
+        # Log only status, duration, and IP — NEVER log full transcript text (FR7)
+        print(f"[Live Analysis API] IP: {client_ip} | chars: {len(transcript)} | duration: {duration_ms}ms | score: {report.get('risk_score')} ({report.get('risk_level')})")
+        return report
+    except Exception as e:
+        print(f"[Live Analysis API] Error processing live analysis: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to analyze live transcript. Please try again."
+        )
+
 
 
 @app.post("/api/recordings/upload")

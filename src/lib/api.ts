@@ -247,6 +247,27 @@ export const api = {
     if (!res.ok) throw new Error("Failed to delete recording");
     return await res.json();
   },
+
+  async analyzeLiveTranscript(transcript: string): Promise<AnalysisReport> {
+    const base = getBackendUrl();
+    const res = await fetch(`${base}/api/analyze-live`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ transcript }),
+    });
+
+    if (!res.ok) {
+      if (res.status === 429) {
+        throw new Error("RATE_LIMIT: Rate limit exceeded. Slowing down.");
+      }
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Live analysis failed with status ${res.status}`);
+    }
+
+    return await res.json();
+  },
 };
 
 export function connectLiveWebSocket(
