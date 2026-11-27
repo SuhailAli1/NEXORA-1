@@ -100,20 +100,22 @@ export default function App() {
       {/* Top Laser Progress Bar for Instant Smooth Navigation */}
       <TopNavigationLaser isNavigating={isNavigating} />
 
+      {/* Dedicated Floating Magnetic Cursor (independent, unnested) */}
       <MagneticCursor
         magneticFactor={0.4}
         cursorSize={26}
         blendMode="exclusion"
         contrastBoost={1}
         disableOnTouch={true}
+      />
+
+      <div
+        className="min-h-dvh relative transition-colors duration-300 pb-20 md:pb-0"
+        style={{
+          backgroundColor: "var(--color-bg)",
+          color: "var(--color-text)",
+        }}
       >
-        <div
-          className="min-h-dvh relative transition-colors duration-300 pb-20 md:pb-0 overflow-x-hidden"
-          style={{
-            backgroundColor: "var(--color-bg)",
-            color: "var(--color-text)",
-          }}
-        >
           <CosmicBackground />
 
           {/* Smooth Fade Transition Container */}
@@ -187,7 +189,6 @@ export default function App() {
             onOpenTheme={openTheme}
           />
         </div>
-      </MagneticCursor>
     </>
   );
 }

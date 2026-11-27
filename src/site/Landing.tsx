@@ -110,7 +110,7 @@ function Hero({ onOpenApp }: { onOpenApp: (tab?: string) => void }) {
       {/* Decorative ambient grid overlay */}
       <div className="pointer-events-none absolute inset-0 z-[1]">
         <div className="grid-lines absolute inset-x-0 top-0 h-[760px] opacity-[0.4] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,#000_10%,transparent_75%)]" />
-        <div className="absolute -top-40 left-1/2 h-[560px] w-[1100px] -translate-x-1/2 rounded-full bg-white/[0.04] blur-[120px]" />
+        <div className="absolute -top-40 left-1/2 h-[560px] w-[min(1100px,100%)] -translate-x-1/2 rounded-full bg-white/[0.04] blur-[120px]" />
         <div className="hero-veil absolute inset-x-0 top-[520px] h-[520px] opacity-80" />
       </div>
 
@@ -1196,8 +1196,8 @@ function SiteFooter({ onOpenApp }: { onOpenApp: (tab?: string) => void }) {
           </div>
         </div>
       </div>
-      <div aria-hidden="true" className="select-none px-4 pb-2">
-        <p className="mx-auto max-w-[1480px] truncate text-[clamp(2.5rem,10.4vw,9.5rem)] font-semibold leading-[0.8] tracking-[-0.06em] text-white/[0.045]">
+      <div aria-hidden="true" className="select-none px-4 pb-2 overflow-hidden">
+        <p className="mx-auto max-w-full truncate text-[clamp(2.5rem,10.4vw,9.5rem)] font-semibold leading-[0.8] tracking-[-0.06em] text-white/[0.045]">
           Vishing Shield
         </p>
       </div>

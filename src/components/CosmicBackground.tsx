@@ -34,17 +34,14 @@ export function CosmicBackground() {
 
       {/* 2. Textured Cratered Dark Moon/Planet (Upper-Right Quadrant) */}
       <div
-        className="absolute -top-24 -right-24 sm:-top-32 sm:-right-32 md:-top-44 md:-right-44 lg:-top-56 lg:-right-56 
-                   w-[380px] h-[380px] sm:w-[540px] sm:h-[540px] md:w-[720px] md:h-[720px] lg:w-[860px] lg:h-[860px] 
-                   rounded-full transition-all duration-700 opacity-90"
+        className="absolute top-0 right-0
+                   w-[min(380px,50vw)] h-[min(380px,50vw)] sm:w-[480px] sm:h-[480px] md:w-[600px] md:h-[600px] lg:w-[720px] lg:h-[720px] 
+                   rounded-full transition-all duration-700 opacity-90 pointer-events-none"
         style={{
           background:
             "radial-gradient(circle at 32% 32%, color-mix(in srgb, var(--color-text) 18%, #171821) 0%, #10121a 40%, var(--color-bg) 80%, #000000 100%)",
           boxShadow:
             "inset -40px -40px 90px rgba(0, 0, 0, 0.98), inset 6px 6px 25px rgba(255, 255, 255, 0.15), 0 0 100px color-mix(in srgb, var(--color-primary) 20%, transparent)",
-          /* Clamp planet size on tiny mobile to avoid overflow */
-          maxWidth: "calc(100vw + 48px)",
-          maxHeight: "calc(100vw + 48px)",
         }}
       >
         {/* Subtle Crater Texture Layers */}

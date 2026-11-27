@@ -59,8 +59,8 @@ export function InitialLoadingScreen({ onFinished }: { onFinished?: () => void }
     >
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] bg-blue-600/15 rounded-full blur-[140px] animate-pulse" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] bg-indigo-500/10 rounded-full blur-[90px]" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(550px,90vw)] h-[min(550px,90vw)] bg-blue-600/15 rounded-full blur-[140px] animate-pulse" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(350px,70vw)] h-[min(350px,70vw)] bg-indigo-500/10 rounded-full blur-[90px]" />
       </div>
 
       <div className="relative z-10 flex flex-col items-center max-w-sm px-6 text-center">

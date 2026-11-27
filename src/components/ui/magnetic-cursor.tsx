@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { vec2, Vec2 } from 'vecteur';
 
 export interface MagneticCursorProps {
-  children: ReactNode;
+  children?: ReactNode;
   magneticFactor?: number;
   lerpAmount?: number;
   hoverPadding?: number;

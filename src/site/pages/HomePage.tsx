@@ -93,7 +93,7 @@ export function HomePage({
       <section className="relative pt-24 sm:pt-32 pb-14 sm:pb-20 overflow-hidden">
         {/* Ambient Top Glow */}
         <div
-          className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[min(900px,100vw)] -translate-x-1/2 rounded-full opacity-20 blur-[140px]"
+          className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[min(900px,100%)] -translate-x-1/2 rounded-full opacity-20 blur-[140px]"
           style={{ backgroundColor: "var(--color-primary)" }}
         />
 

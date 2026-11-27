@@ -91,8 +91,8 @@ export function ThemeEngineSection() {
   return (
     <section id="theme-engine" className="section relative scroll-mt-20 overflow-hidden border-t border-white/8">
       {/* Ambient background glow */}
-      <div className="pointer-events-none absolute -right-20 top-1/2 h-[500px] w-[500px] -translate-y-1/2 rounded-full bg-[var(--color-primary)] opacity-10 blur-[130px] transition-colors duration-500" />
-      <div className="pointer-events-none absolute -left-20 bottom-10 h-[400px] w-[400px] rounded-full bg-[var(--color-accent)] opacity-10 blur-[120px] transition-colors duration-500" />
+      <div className="pointer-events-none absolute -right-10 top-1/2 h-[min(500px,60vw)] w-[min(500px,60vw)] -translate-y-1/2 rounded-full bg-[var(--color-primary)] opacity-10 blur-[130px] transition-colors duration-500" />
+      <div className="pointer-events-none absolute -left-10 bottom-10 h-[min(400px,50vw)] w-[min(400px,50vw)] rounded-full bg-[var(--color-accent)] opacity-10 blur-[120px] transition-colors duration-500" />
 
       <div className="shell relative">
         <SectionHead
