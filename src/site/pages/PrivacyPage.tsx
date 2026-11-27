@@ -40,7 +40,7 @@ export function PrivacyPage({
     {
       num: "01",
       title: "Ephemeral In-Memory Processing",
-      desc: "Uploaded recordings are ingested into volatile memory buffers for Gemini AI analysis. Once the analysis completes, the audio buffer is wiped from runtime memory.",
+      desc: "Uploaded recordings are ingested into volatile memory buffers for Nexora AI analysis. Once the analysis completes, the audio buffer is wiped from runtime memory.",
       icon: Zap,
     },
     {
@@ -99,8 +99,8 @@ export function PrivacyPage({
       a: "In most one-party consent jurisdictions (such as the UK and over 35 US states), you are legally permitted to record phone calls you participate in. In all-party consent jurisdictions, criminal fraud and extortion calls typically qualify under statutory crime prevention and self-defense exemptions, though we advise reviewing your local jurisdiction's telecommunications statutes.",
     },
     {
-      q: "Does Google Gemini store audio recordings sent through the API?",
-      a: "Under Google Cloud Enterprise and Gemini API terms of service, customer data and uploaded files sent through paid API endpoints are not used to train Google models and are processed under strict enterprise confidentiality guarantees.",
+      q: "Does Nexora store audio recordings sent through the API?",
+      a: "Under Nexora AI's terms of service, customer data and uploaded files sent through paid API endpoints are not used to train Nexora models and are processed under strict enterprise confidentiality guarantees.",
     },
     {
       q: "Can other users on the internet view my uploaded recordings?",

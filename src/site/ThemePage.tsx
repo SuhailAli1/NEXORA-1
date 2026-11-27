@@ -90,7 +90,7 @@ export function ThemePage({ onExit }: { onExit: () => void }) {
 
   return (
     <div
-      className="min-h-screen transition-colors duration-300 pb-20 sm:pb-12"
+      className="min-h-dvh transition-colors duration-300 pb-20 sm:pb-12"
       style={{ backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}
     >
       {/* Studio Header Bar */}

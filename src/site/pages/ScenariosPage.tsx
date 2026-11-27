@@ -243,7 +243,7 @@ export function ScenariosPage({
               Real-World Vishing &amp; Coercion Scenarios
             </h1>
             <p className="mt-4 text-sm sm:text-base text-white/70 leading-relaxed max-w-2xl">
-              Inspect how Nexora's Gemini engine evaluates telephone fraud across six major criminal attack vectors,
+              Inspect how Nexora's AI engine evaluates telephone fraud across six major criminal attack vectors,
               while maintaining precision to protect genuine family emergencies from false alarms.
             </p>
           </div>
@@ -471,7 +471,7 @@ export function ScenariosPage({
               Suspect a Scam Call You Received?
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-white/70 max-w-lg">
-              Upload your audio recording now to receive an immediate Gemini AI forensic report,
+              Upload your audio recording now to receive an immediate Nexora AI forensic report,
               evidence transcript, and safety audit.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">

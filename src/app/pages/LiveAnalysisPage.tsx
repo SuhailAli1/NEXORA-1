@@ -19,7 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { api, type AnalysisReport } from "../../lib/api";
+import { api, getTranscribeWebSocketUrl, type AnalysisReport } from "../../lib/api";
 import { cn } from "../../utils/cn";
 import { LiquidButton } from "../../components/ui/liquid-glass-button";
 
@@ -30,15 +30,15 @@ export function LiveAnalysisPage({
 }: {
   onExit?: () => void;
 }) {
-  // Speech Recognition & Hardware state
-  const [isSupported, setIsSupported] = useState(true);
+  // Speech & Hardware state
   const [isListening, setIsListening] = useState(false);
   const [micPermissionDenied, setMicPermissionDenied] = useState(false);
   const [finalTranscript, setFinalTranscript] = useState("");
   const [interimTranscript, setInterimTranscript] = useState("");
   const [micVolume, setMicVolume] = useState<number>(0);
-  const [language, setLanguage] = useState<string>("en-IN");
+  const [language, setLanguage] = useState<string>("en");
   const [phoneVoiceBoost, setPhoneVoiceBoost] = useState<boolean>(true);
+  const [deepgramError, setDeepgramError] = useState<string | null>(null);
 
   // Analysis & Telemetry state
   const [analysis, setAnalysis] = useState<AnalysisReport | null>(null);
@@ -46,8 +46,7 @@ export function LiveAnalysisPage({
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // References for live streams and callbacks
-  const recognitionRef = useRef<any>(null);
+  // Refs for live streams
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const animFrameRef = useRef<number | null>(null);
@@ -56,7 +55,11 @@ export function LiveAnalysisPage({
   const isAnalyzingRef = useRef(false);
   const transcriptScrollRef = useRef<HTMLDivElement>(null);
 
-  // Synchronize state with refs
+  // Deepgram WebSocket + audio worklet refs
+  const deepgramWsRef = useRef<WebSocket | null>(null);
+  const scriptProcessorRef = useRef<ScriptProcessorNode | null>(null);
+
+  // Keep refs in sync
   useEffect(() => {
     isListeningRef.current = isListening;
   }, [isListening]);
@@ -65,39 +68,36 @@ export function LiveAnalysisPage({
     finalTranscriptRef.current = finalTranscript;
   }, [finalTranscript]);
 
-  // Auto-scroll transcript container as speech arrives
+  // Auto-scroll transcript
   useEffect(() => {
     if (transcriptScrollRef.current) {
       transcriptScrollRef.current.scrollTop = transcriptScrollRef.current.scrollHeight;
     }
   }, [finalTranscript, interimTranscript]);
 
-  // Check browser SpeechRecognition support on mount
+  // Cleanup on unmount
   useEffect(() => {
-    const SpeechRecognitionAPI =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (!SpeechRecognitionAPI) {
-      setIsSupported(false);
-    }
-
     return () => {
-      cleanupAudioStream();
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {}
-      }
+      cleanupAll();
     };
   }, []);
 
-  const cleanupAudioStream = () => {
+  // -------------------------------------------------------------------------
+  // Cleanup helpers
+  // -------------------------------------------------------------------------
+
+  const cleanupAudioPipeline = () => {
     if (animFrameRef.current) {
       cancelAnimationFrame(animFrameRef.current);
       animFrameRef.current = null;
     }
+    if (scriptProcessorRef.current) {
+      scriptProcessorRef.current.disconnect();
+      scriptProcessorRef.current.onaudioprocess = null;
+      scriptProcessorRef.current = null;
+    }
     if (mediaStreamRef.current) {
-      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
       mediaStreamRef.current = null;
     }
     if (audioContextRef.current) {
@@ -107,61 +107,46 @@ export function LiveAnalysisPage({
     setMicVolume(0);
   };
 
-  // Start Live Audio Stream with Phone Voice Optimization
-  const startListening = async () => {
-    const SpeechRecognitionAPI =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (!SpeechRecognitionAPI) {
-      setIsSupported(false);
-      return;
+  const cleanupDeepgramSocket = () => {
+    if (deepgramWsRef.current) {
+      try {
+        deepgramWsRef.current.onmessage = null;
+        deepgramWsRef.current.onerror = null;
+        deepgramWsRef.current.onclose = null;
+        deepgramWsRef.current.close(1000);
+      } catch {}
+      deepgramWsRef.current = null;
     }
+  };
 
+  const cleanupAll = () => {
+    cleanupAudioPipeline();
+    cleanupDeepgramSocket();
+  };
+
+  // -------------------------------------------------------------------------
+  // Start Deepgram live transcription
+  // -------------------------------------------------------------------------
+
+  const startListening = async () => {
     setMicPermissionDenied(false);
     setStatusNotice(null);
+    setDeepgramError(null);
 
-    // 1. Explicitly acquire microphone with phone-voice-friendly audio constraints
-    // Setting echoCancellation: false and noiseSuppression: false prevents Chrome from
-    // filtering out loudspeaker audio / phone speakers as background noise.
+    // 1. Get microphone
+    let stream: MediaStream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: !phoneVoiceBoost,
           noiseSuppression: !phoneVoiceBoost,
           autoGainControl: true,
+          sampleRate: 16000,
+          channelCount: 1,
         },
       });
       mediaStreamRef.current = stream;
-
-      // 2. Set up Web Audio Analyser for live visual VU meter
-      try {
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-        const ctx = new AudioCtx();
-        const source = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 128;
-        source.connect(analyser);
-        audioContextRef.current = ctx;
-
-        const dataArray = new Uint8Array(analyser.frequencyBinCount);
-        const updateMeter = () => {
-          if (!isListeningRef.current) return;
-          analyser.getByteFrequencyData(dataArray);
-          let sum = 0;
-          for (let i = 0; i < dataArray.length; i++) {
-            sum += dataArray[i];
-          }
-          const avg = sum / dataArray.length;
-          // Normalize volume 0 to 100
-          setMicVolume(Math.min(100, Math.round((avg / 128) * 100)));
-          animFrameRef.current = requestAnimationFrame(updateMeter);
-        };
-        animFrameRef.current = requestAnimationFrame(updateMeter);
-      } catch (audioErr) {
-        console.warn("[Web Audio meter not available]:", audioErr);
-      }
     } catch (err: any) {
-      console.error("[Microphone permission error]:", err);
       if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
         setMicPermissionDenied(true);
       } else {
@@ -170,110 +155,171 @@ export function LiveAnalysisPage({
       return;
     }
 
-    // 3. Initialize fresh SpeechRecognition instance
+    // 2. Build AudioContext for VU meter + PCM capture
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    const ctx = new AudioCtx({ sampleRate: 16000 });
+    if (ctx.state === "suspended") {
+      await ctx.resume();
+    }
+    audioContextRef.current = ctx;
+
+    const source = ctx.createMediaStreamSource(stream);
+
+    // VU meter analyser
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 128;
+    source.connect(analyser);
+
+    const dataArray = new Uint8Array(analyser.frequencyBinCount);
+    const updateMeter = () => {
+      if (!isListeningRef.current) return;
+      analyser.getByteFrequencyData(dataArray);
+      let sum = 0;
+      for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+      setMicVolume(Math.min(100, Math.round((sum / dataArray.length / 128) * 100)));
+      animFrameRef.current = requestAnimationFrame(updateMeter);
+    };
+    animFrameRef.current = requestAnimationFrame(updateMeter);
+
+    // 3. Open NEXORA AI transcription WebSocket (proxied securely via backend)
+    let ws: WebSocket;
     try {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {}
-      }
+      ws = new WebSocket(getTranscribeWebSocketUrl(language));
+      deepgramWsRef.current = ws;
+    } catch (err: any) {
+      setDeepgramError("Failed to open NEXORA AI connection: " + (err.message || "Unknown"));
+      cleanupAudioPipeline();
+      return;
+    }
 
-      const recognition = new SpeechRecognitionAPI();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = language;
-      recognition.maxAlternatives = 1;
+    ws.onopen = () => {
+      setIsListening(true);
+      isListeningRef.current = true;
 
-      recognition.onstart = () => {
-        setIsListening(true);
-        isListeningRef.current = true;
-        setMicPermissionDenied(false);
-        setStatusNotice(null);
-      };
+      // 4. ScriptProcessor to send raw 16kHz Int16 PCM to Deepgram
+      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      scriptProcessorRef.current = processor;
 
-      recognition.onresult = (event: any) => {
-        let interimText = "";
-        let newFinalText = "";
+      const silentGain = ctx.createGain();
+      silentGain.gain.value = 0;
 
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const result = event.results[i];
-          const transcriptPiece = result[0]?.transcript || "";
-          if (result.isFinal) {
-            newFinalText += (newFinalText ? " " : "") + transcriptPiece.trim();
-          } else {
-            interimText += (interimText ? " " : "") + transcriptPiece;
+      processor.onaudioprocess = (e) => {
+        if (!isListeningRef.current || ws.readyState !== WebSocket.OPEN) return;
+        const float32 = e.inputBuffer.getChannelData(0);
+        const inputRate = e.inputBuffer.sampleRate;
+        const targetRate = 16000;
+
+        let pcm16: Int16Array;
+        if (inputRate === targetRate) {
+          pcm16 = new Int16Array(float32.length);
+          for (let i = 0; i < float32.length; i++) {
+            const s = Math.max(-1, Math.min(1, float32[i]));
+            pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+          }
+        } else {
+          const ratio = inputRate / targetRate;
+          const newLength = Math.round(float32.length / ratio);
+          pcm16 = new Int16Array(newLength);
+          for (let i = 0; i < newLength; i++) {
+            const idx = Math.min(Math.round(i * ratio), float32.length - 1);
+            const s = Math.max(-1, Math.min(1, float32[idx]));
+            pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
           }
         }
+        ws.send(pcm16.buffer);
+      };
 
-        if (newFinalText) {
+      source.connect(processor);
+      processor.connect(silentGain);
+      silentGain.connect(ctx.destination);
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data as string);
+
+        // Deepgram response shape: msg.channel.alternatives[0].transcript
+        const alt = msg?.channel?.alternatives?.[0];
+        if (!alt) return;
+
+        const text: string = alt.transcript || "";
+        const isFinal: boolean = msg.is_final === true;
+        const speechFinal: boolean = msg.speech_final === true;
+
+        if (!text) return;
+
+        if (isFinal || speechFinal) {
+          // Commit to final transcript
           setFinalTranscript((prev) => {
-            const combined = prev ? `${prev} ${newFinalText}` : newFinalText;
+            const combined = prev ? `${prev} ${text.trim()}` : text.trim();
             finalTranscriptRef.current = combined;
             return combined;
           });
+          setInterimTranscript("");
+        } else {
+          // Show as interim (live)
+          setInterimTranscript(text);
         }
-        setInterimTranscript(interimText);
-      };
+      } catch {}
+    };
 
-      recognition.onerror = (event: any) => {
-        console.warn("[SpeechRecognition error]:", event.error);
-        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-          setMicPermissionDenied(true);
-          stopListening();
-        } else if (event.error === "no-speech") {
-          // Normal pause in speech, will restart in onend
-        } else if (event.error === "network") {
-          setStatusNotice("Live speech network sync: Continuing to capture audio...");
-        }
-      };
+    ws.onerror = () => {
+      setDeepgramError(
+        "NEXORA AI transcription connection error. Please check your network or try again."
+      );
+    };
 
-      recognition.onend = () => {
-        // Automatically restart speech recognition while listening session is active
-        if (isListeningRef.current) {
-          setTimeout(() => {
-            if (isListeningRef.current && recognitionRef.current) {
-              try {
-                recognitionRef.current.start();
-              } catch (e) {
-                console.warn("[SpeechRecognition restart skipped]:", e);
-              }
-            }
-          }, 200);
-        }
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (startErr: any) {
-      console.error("[SpeechRecognition start error]:", startErr);
-      setStatusNotice("Failed to start speech recognition. Please click Start again.");
-      cleanupAudioStream();
-      setIsListening(false);
-      isListeningRef.current = false;
-    }
+    ws.onclose = (evt) => {
+      if (isListeningRef.current) {
+        // Unexpected close while we should still be listening
+        setStatusNotice(
+          evt.code === 1008
+            ? "NEXORA AI authentication rejected. Please check API credentials."
+            : "NEXORA AI transcription connection closed. Click Stop & Analyse or try again."
+        );
+        setIsListening(false);
+        isListeningRef.current = false;
+        cleanupAudioPipeline();
+      }
+    };
   };
 
-  // Stop Listening Handler (cleanly halts mic and triggers full analysis)
+  // -------------------------------------------------------------------------
+  // Stop handler
+  // -------------------------------------------------------------------------
+
   const stopListening = async () => {
     setIsListening(false);
     isListeningRef.current = false;
-    cleanupAudioStream();
 
-    if (recognitionRef.current) {
+    // Flush any remaining audio to Deepgram before closing
+    if (deepgramWsRef.current && deepgramWsRef.current.readyState === WebSocket.OPEN) {
       try {
-        recognitionRef.current.stop();
+        deepgramWsRef.current.send(JSON.stringify({ type: "CloseStream" }));
       } catch {}
     }
 
-    // Immediately trigger forensic analysis upon stopping!
+    // Small delay to let final transcript arrive
+    await new Promise((r) => setTimeout(r, 600));
+
+    cleanupAll();
+    setInterimTranscript("");
     await triggerAnalysis();
   };
 
-  // Core Forensic Analysis Request
+  // -------------------------------------------------------------------------
+  // Forensic analysis request
+  // -------------------------------------------------------------------------
+
   const triggerAnalysis = async (explicitTranscript?: string) => {
-    const textToAnalyze = (explicitTranscript !== undefined ? explicitTranscript : finalTranscriptRef.current).trim();
+    const textToAnalyze = (
+      explicitTranscript !== undefined ? explicitTranscript : finalTranscriptRef.current
+    ).trim();
+
     if (!textToAnalyze) {
-      setStatusNotice("No speech detected yet. Speak into your microphone or play a phone call first.");
+      setStatusNotice(
+        "No speech detected yet. Speak into your microphone or play a phone call first."
+      );
       return;
     }
 
@@ -290,39 +336,38 @@ export function LiveAnalysisPage({
       setLastUpdated(new Date().toLocaleTimeString());
       setStatusNotice(null);
     } catch (err: any) {
-      console.warn("[Live analysis request failed]:", err);
-      setStatusNotice(err?.message || "Analysis request failed. Please click Analyse Conversation to retry.");
+      setStatusNotice(
+        err?.message || "Analysis request failed. Please click Analyse Conversation to retry."
+      );
     } finally {
       isAnalyzingRef.current = false;
       setIsAnalyzing(false);
     }
   };
 
-  // Clear Session Handler
   const clearSession = () => {
-    if (isListening) {
-      stopListening();
-    }
+    if (isListening) stopListening();
     setFinalTranscript("");
     setInterimTranscript("");
     finalTranscriptRef.current = "";
     setAnalysis(null);
     setLastUpdated(null);
     setStatusNotice(null);
+    setDeepgramError(null);
   };
 
-  // Quick Scenarios for Instant Testing & Phone Voice Simulation
   const loadScenario = (text: string) => {
-    if (isListening) {
-      stopListening();
-    }
+    if (isListening) stopListening();
     setFinalTranscript(text);
     finalTranscriptRef.current = text;
     setInterimTranscript("");
     triggerAnalysis(text);
   };
 
-  // Helper color badges
+  // -------------------------------------------------------------------------
+  // Risk colour helpers
+  // -------------------------------------------------------------------------
+
   const getRiskColor = (level?: string) => {
     switch (level) {
       case "Critical Risk":
@@ -366,47 +411,51 @@ export function LiveAnalysisPage({
 
   const riskTheme = getRiskColor(analysis?.risk_level);
 
+  // -------------------------------------------------------------------------
+  // Render
+  // -------------------------------------------------------------------------
+
   return (
     <div className="space-y-6">
-      {/* 1. MANDATORY NOTICE HEADER */}
+      {/* 1. NOTICE HEADER */}
       <div className="rounded-2xl border border-blue-500/30 bg-blue-950/30 backdrop-blur-xl p-4 sm:p-5 flex items-start gap-3.5 shadow-lg">
         <Shield className="h-5 w-5 text-blue-400 flex-shrink-0 mt-0.5" />
         <div className="space-y-1">
           <p className="text-sm font-semibold text-blue-200">
-            Demo: analyses speech from your microphone in the browser. This is not phone-call monitoring. Audio is not stored.
+            Powered by NEXORA AI — real-time streaming speech transcription. Audio is not stored.
           </p>
           <p className="text-xs text-blue-300/70">
-            Audio is not stored. Text is sent for analysis to assess risk. Captures live microphone audio and phone loudspeaker voices.
+            Text is sent to the NEXORA AI engine for forensic risk assessment. Captures live microphone
+            audio and phone loudspeaker voices.
           </p>
         </div>
       </div>
 
-      {/* 2. BROWSER & MIC PERMISSION WARNINGS */}
-      {!isSupported && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/40 p-4 sm:p-5 flex items-start gap-3.5">
-          <AlertTriangle className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5" />
-          <div>
-            <h4 className="text-sm font-bold text-amber-200">Live analysis needs Google Chrome</h4>
-            <p className="text-xs text-amber-300/80 mt-0.5">
-              Browser speech-to-text requires Google Chrome or Chromium browsers. Please open this page in Google Chrome to enable live mic transcription.
-            </p>
-          </div>
-        </div>
-      )}
-
+      {/* 2. PERMISSION / ERROR WARNINGS */}
       {micPermissionDenied && (
         <div className="rounded-2xl border border-red-500/40 bg-red-950/40 p-4 sm:p-5 flex items-start gap-3.5 animate-pulse">
           <AlertCircle className="h-5 w-5 text-red-400 flex-shrink-0 mt-0.5" />
           <div>
             <h4 className="text-sm font-bold text-red-200">Microphone Permission Denied</h4>
             <p className="text-xs text-red-300/80 mt-0.5">
-              To allow live listening, click the lock/tune icon in your Chrome address bar, change Microphone to <strong>"Allow"</strong>, and reload this page.
+              Click the lock icon in your browser address bar, change Microphone to{" "}
+              <strong>"Allow"</strong>, and reload the page.
             </p>
           </div>
         </div>
       )}
 
-      {/* 3. CONTROL PANEL: MIC CONTROLS, PHONE VOICE OPTIMIZATION & AUDIO METER */}
+      {deepgramError && (
+        <div className="rounded-2xl border border-orange-500/40 bg-orange-950/40 p-4 sm:p-5 flex items-start gap-3.5">
+          <AlertTriangle className="h-5 w-5 text-orange-400 flex-shrink-0 mt-0.5" />
+          <div>
+            <h4 className="text-sm font-bold text-orange-200">NEXORA AI Notice</h4>
+            <p className="text-xs text-orange-300/80 mt-0.5">{deepgramError}</p>
+          </div>
+        </div>
+      )}
+
+      {/* 3. CONTROL PANEL */}
       <div className="rounded-[26px] border border-white/12 bg-[rgba(15,15,20,0.65)] backdrop-blur-[32px] p-5 sm:p-6 shadow-2xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-white/10">
           <div className="flex items-center gap-3">
@@ -423,12 +472,12 @@ export function LiveAnalysisPage({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                  Live Conversation Analysis (Demo)
+                  Live Conversation Analysis
                 </h2>
                 {isListening ? (
                   <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                    Listening Active
+                    NEXORA AI Live
                   </span>
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 text-white/50 border border-white/10">
@@ -437,14 +486,14 @@ export function LiveAnalysisPage({
                 )}
               </div>
               <p className="text-xs text-white/50 mt-0.5">
-                Speaks live or holds phone speaker next to microphone · Stops and generates risk assessment
+                NEXORA AI · real-time streaming · works across all modern browsers
               </p>
             </div>
           </div>
 
-          {/* Controls: Start/Stop, Language & Sensitivity */}
+          {/* Controls */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Phone Speaker Boost Toggle */}
+            {/* Phone Voice Boost */}
             <button
               type="button"
               onClick={() => setPhoneVoiceBoost((b) => !b)}
@@ -460,25 +509,28 @@ export function LiveAnalysisPage({
               <span>Phone Voice Mode: {phoneVoiceBoost ? "ON" : "OFF"}</span>
             </button>
 
-            {/* Language Selection */}
+            {/* Language */}
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
               disabled={isListening}
               className="bg-[#12141c] text-white/80 border border-white/15 rounded-full text-xs px-3 py-2 focus:outline-none focus:border-white/40 disabled:opacity-50"
             >
-              <option value="en-IN">English (India - en-IN)</option>
-              <option value="en-US">English (US/Global - en-US)</option>
-              <option value="en-GB">English (UK - en-GB)</option>
+              <option value="en">English (Global)</option>
+              <option value="en-IN">English (India)</option>
+              <option value="en-GB">English (UK)</option>
+              <option value="hi">Hindi</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+              <option value="de">German</option>
             </select>
 
-            {/* Start / Stop & Analyse Buttons */}
+            {/* Start / Stop */}
             {!isListening ? (
               <LiquidButton
                 size="sm"
                 onClick={startListening}
-                disabled={!isSupported}
-                className="px-5 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/40 rounded-full shadow-lg disabled:opacity-40 disabled:pointer-events-none transition-transform hover:scale-105"
+                className="px-5 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/40 rounded-full shadow-lg transition-transform hover:scale-105"
               >
                 <span className="flex items-center gap-1.5">
                   <Mic className="h-3.5 w-3.5" /> Start Listening
@@ -494,7 +546,7 @@ export function LiveAnalysisPage({
               </button>
             )}
 
-            {/* Manual Analyse Button (if transcript already exists) */}
+            {/* Manual Analyse */}
             {!isListening && finalTranscript && (
               <button
                 type="button"
@@ -507,12 +559,11 @@ export function LiveAnalysisPage({
               </button>
             )}
 
-            {/* Clear Button */}
+            {/* Clear */}
             <button
               type="button"
               onClick={clearSession}
               disabled={!finalTranscript && !analysis}
-              title="Reset transcript and results"
               className="flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-white/70 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-full transition-colors disabled:opacity-30 disabled:pointer-events-none"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -521,21 +572,19 @@ export function LiveAnalysisPage({
           </div>
         </div>
 
-        {/* Live Audio Level Meter (Visual Proof of Microphone & Phone Voice Capture) */}
+        {/* VU Meter */}
         {isListening && (
           <div className="mt-4 p-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs text-emerald-300 font-medium">
               <Volume2 className="h-4 w-4 animate-bounce" />
-              <span>Microphone Sound Level:</span>
+              <span>Microphone Level:</span>
               <span className="font-mono font-bold text-white">{micVolume}%</span>
               {micVolume > 15 ? (
                 <span className="text-[11px] text-emerald-400 font-semibold">(Voice Detected)</span>
               ) : (
-                <span className="text-[11px] text-white/40">(Waiting for speech or phone voice...)</span>
+                <span className="text-[11px] text-white/40">(Waiting for speech or phone voice…)</span>
               )}
             </div>
-
-            {/* Visualizer bar */}
             <div className="flex-1 max-w-xs h-2 bg-black/50 rounded-full overflow-hidden border border-emerald-500/20">
               <div
                 className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-blue-400 transition-all duration-75 rounded-full"
@@ -545,7 +594,7 @@ export function LiveAnalysisPage({
           </div>
         )}
 
-        {/* Live Status Notices */}
+        {/* Status notice */}
         {statusNotice && (
           <div className="mt-4 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200 flex items-center justify-between gap-3">
             <span className="flex items-center gap-2">
@@ -555,7 +604,7 @@ export function LiveAnalysisPage({
           </div>
         )}
 
-        {/* Quick Phone Scenarios Bar (1-Click Test for Phone Vishing & Verification) */}
+        {/* Quick Test Scenarios */}
         <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
           <span className="text-white/40 font-semibold flex items-center gap-1.5 mr-1">
             <Sparkles className="h-3 w-3 text-amber-400" />
@@ -607,9 +656,9 @@ export function LiveAnalysisPage({
           </button>
         </div>
 
-        {/* 4. SPLIT LAYOUT: LIVE TRANSCRIPT (LEFT) & FORENSIC RISK REPORT (RIGHT) */}
+        {/* 4. SPLIT LAYOUT: TRANSCRIPT (left) + RISK REPORT (right) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
-          {/* LEFT: Running Speech-to-Text Transcript */}
+          {/* LEFT: Running Transcript */}
           <div className="lg:col-span-6 flex flex-col h-[490px] rounded-2xl border border-white/10 bg-black/40 p-4 sm:p-5 overflow-hidden">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <span className="text-xs font-semibold text-white/70 uppercase tracking-wider flex items-center gap-2">
@@ -629,28 +678,28 @@ export function LiveAnalysisPage({
                 <div className="h-full grid place-items-center text-center p-6 text-white/30 text-xs">
                   <div>
                     <Radio className="h-8 w-8 mx-auto mb-2 text-white/20 animate-pulse" />
-                    <p className="font-medium text-white/50">Ready to transcribe speech & phone voices</p>
+                    <p className="font-medium text-white/50">
+                      Ready to transcribe via NEXORA AI
+                    </p>
                     <p className="mt-1">
-                      Click <strong>"Start Listening"</strong>, speak or play a phone recording. When finished, click <strong>"Stop & Analyse"</strong> to generate your forensic risk rating.
+                      Click <strong>"Start Listening"</strong>, speak or play a phone recording.
+                      When finished, click <strong>"Stop & Analyse"</strong> to generate your
+                      forensic risk rating.
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="text-white/90 whitespace-pre-wrap">
-                  {/* Finalized transcript (solid, high contrast) */}
                   <span className="text-white">{finalTranscript}</span>
-                  {/* Interim transcript (visually lighter) */}
                   {interimTranscript && (
-                    <span className="text-white/45 italic ml-1">
-                      {interimTranscript}…
-                    </span>
+                    <span className="text-white/45 italic ml-1">{interimTranscript}…</span>
                   )}
                 </div>
               )}
             </div>
 
             <div className="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-white/40">
-              <span>Speech-to-text processed live in browser</span>
+              <span>NEXORA AI · real-time streaming speech analysis</span>
               {isListening && (
                 <span className="flex items-center gap-1.5 text-emerald-400 font-medium">
                   <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
@@ -662,7 +711,6 @@ export function LiveAnalysisPage({
 
           {/* RIGHT: Forensic Risk Assessment Report */}
           <div className="lg:col-span-6 flex flex-col h-[490px] rounded-2xl border border-white/10 bg-black/40 p-4 sm:p-5 overflow-y-auto">
-            {/* Header: Status & Last Updated */}
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-white/60" />
@@ -685,7 +733,6 @@ export function LiveAnalysisPage({
               </div>
             </div>
 
-            {/* Score & Risk Level Display */}
             {analysis ? (
               <div className="space-y-4 pt-4">
                 {/* Score Banner */}
@@ -710,7 +757,6 @@ export function LiveAnalysisPage({
                       Confidence: {Math.round((analysis.confidence || 0.9) * 100)}%
                     </p>
                   </div>
-
                   <div className="text-right">
                     <span
                       className={cn(
@@ -729,13 +775,11 @@ export function LiveAnalysisPage({
                     <span className="text-[10px] font-bold uppercase tracking-wider text-white/50 block mb-1">
                       Forensic Summary
                     </span>
-                    <p className="text-xs text-white/80 leading-relaxed">
-                      {analysis.summary}
-                    </p>
+                    <p className="text-xs text-white/80 leading-relaxed">{analysis.summary}</p>
                   </div>
                 )}
 
-                {/* Detected Coercion & Fraud Indicators */}
+                {/* Detected Indicators */}
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-white/50 block mb-2">
                     Detected Indicators ({analysis.fraud_indicators?.length || 0})
@@ -753,9 +797,7 @@ export function LiveAnalysisPage({
                           className="p-3 rounded-xl border border-white/10 bg-white/[0.03] space-y-1.5"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold text-white">
-                              {ind.category}
-                            </span>
+                            <span className="text-xs font-semibold text-white">{ind.category}</span>
                             <span
                               className={cn(
                                 "text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider",
@@ -781,7 +823,7 @@ export function LiveAnalysisPage({
                   )}
                 </div>
 
-                {/* Recommended Safety Actions */}
+                {/* Recommended Actions */}
                 {analysis.recommended_actions && analysis.recommended_actions.length > 0 && (
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-white/50 block mb-2">
@@ -804,7 +846,9 @@ export function LiveAnalysisPage({
                   <ShieldCheck className="h-8 w-8 mx-auto mb-2 text-white/20" />
                   <p className="font-medium text-white/50">Forensic Analysis Ready</p>
                   <p className="mt-1">
-                    Press <strong>"Start Listening"</strong> to transcribe your conversation live. When stopped, full forensic risk scoring and indicator detection will be displayed here.
+                    Press <strong>"Start Listening"</strong> to transcribe your conversation live.
+                    When stopped, full forensic risk scoring and indicator detection will be
+                    displayed here.
                   </p>
                 </div>
               </div>

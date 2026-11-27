@@ -1,70 +1,73 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#060C1A" />
-    <meta name="color-scheme" content="dark" />
-    
-    <!-- Tab & App Icons -->
-    <link rel="icon" type="image/jpeg" href="/logo.jpg" />
-    <link rel="shortcut icon" type="image/jpeg" href="/logo.jpg" />
-    <link rel="apple-touch-icon" href="/logo.jpg" />
-    
-    <!-- Primary Meta Tags -->
-    <title>Nexora — AI Digital Protection &amp; Scam Alert</title>
-    <meta
-      name="description"
-      content="Nexora — AI-powered call recording analysis that detects fraud, vishing, and social engineering before money moves. Zero-Trust Voice Intelligence."
-    />
-    <meta name="keywords" content="AI scam detector, call recording analysis, vishing prevention, fraud defense, Gemini audio AI, voice forensics" />
 
-    <!-- Mobile & PWA App Experience -->
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Nexora" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="format-detection" content="telephone=no" />
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#060C1A" />
+  <meta name="color-scheme" content="dark" />
 
-    <!-- Open Graph / Facebook / LinkedIn / WhatsApp -->
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Nexora — AI Digital Protection &amp; Scam Alert" />
-    <meta property="og:description" content="Forensic AI audio analysis that detects coercion, voice cloning, and social engineering before money moves." />
-    <meta property="og:image" content="/logo.jpg" />
+  <!-- Tab & App Icons -->
+  <link rel="icon" type="image/jpeg" href="/logo.jpg" />
+  <link rel="shortcut icon" type="image/jpeg" href="/logo.jpg" />
+  <link rel="apple-touch-icon" href="/logo.jpg" />
 
-    <!-- Twitter Cards -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Nexora — AI Digital Protection &amp; Scam Alert" />
-    <meta name="twitter:description" content="Forensic AI audio analysis that detects coercion and social engineering in real time." />
-    <meta name="twitter:image" content="/logo.jpg" />
+  <!-- Primary Meta Tags -->
+  <title>Nexora — AI Digital Protection &amp; Scam Alert</title>
+  <meta name="description"
+    content="Nexora — AI-powered call recording analysis that detects fraud, vishing, and social engineering before money moves. Zero-Trust Voice Intelligence." />
+  <meta name="keywords"
+    content="AI scam detector, call recording analysis, vishing prevention, fraud defense, Nexora audio AI, voice forensics" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Rethink+Sans:ital,wght@0,400..800;1,400..800&family=Geist+Mono:wght@400..600&display=swap"
-      rel="stylesheet"
-    />
+  <!-- Mobile & PWA App Experience -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Nexora" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="format-detection" content="telephone=no" />
 
-    <!-- Nexora Dynamic Theme Engine Anti-FOUC Initializer -->
-    <script>
-      (function() {
-        try {
-          var saved = localStorage.getItem('app_theme_palette');
-          if (saved) {
-            var p = JSON.parse(saved);
-            var r = document.documentElement;
-            if (p.bg) r.style.setProperty('--color-bg', p.bg);
-            if (p.surface) r.style.setProperty('--color-surface', p.surface);
-            if (p.primary) r.style.setProperty('--color-primary', p.primary);
-            if (p.accent) r.style.setProperty('--color-accent', p.accent);
-            if (p.text) r.style.setProperty('--color-text', p.text);
-          }
-        } catch (e) {}
-      })();
-    </script>
-  </head>
-  <body class="overflow-x-hidden antialiased selection:bg-blue-600 selection:text-white">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+  <!-- Open Graph / Facebook / LinkedIn / WhatsApp -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Nexora — AI Digital Protection &amp; Scam Alert" />
+  <meta property="og:description"
+    content="Forensic AI audio analysis that detects coercion, voice cloning, and social engineering before money moves." />
+  <meta property="og:image" content="/logo.jpg" />
+
+  <!-- Twitter Cards -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Nexora — AI Digital Protection &amp; Scam Alert" />
+  <meta name="twitter:description"
+    content="Forensic AI audio analysis that detects coercion and social engineering in real time." />
+  <meta name="twitter:image" content="/logo.jpg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Rethink+Sans:ital,wght@0,400..800;1,400..800&family=Geist+Mono:wght@400..600&display=swap"
+    rel="stylesheet" />
+
+  <!-- Nexora Dynamic Theme Engine Anti-FOUC Initializer -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('app_theme_palette');
+        if (saved) {
+          var p = JSON.parse(saved);
+          var r = document.documentElement;
+          if (p.bg) r.style.setProperty('--color-bg', p.bg);
+          if (p.surface) r.style.setProperty('--color-surface', p.surface);
+          if (p.primary) r.style.setProperty('--color-primary', p.primary);
+          if (p.accent) r.style.setProperty('--color-accent', p.accent);
+          if (p.text) r.style.setProperty('--color-text', p.text);
+        }
+      } catch (e) { }
+    })();
+  </script>
+</head>
+
+<body class="overflow-x-hidden antialiased selection:bg-blue-600 selection:text-white">
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
 </html>

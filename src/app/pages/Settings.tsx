@@ -58,7 +58,7 @@ export function SettingsPage({
       const res = await api.getHealth();
       if (res && res.status === "healthy" || res.status === "online") {
         setBackendStatus("online");
-        setBackendMsg(`Connected · ${res.service || "Nexora API"} (${res.gemini_configured ? "Gemini AI Active" : "Local Engine Mode"})`);
+        setBackendMsg(`Connected · ${res.service || "Nexora API"} (${res.nexora_configured ? "Nexora AI Active" : "Local Engine Mode"})`);
       } else {
         setBackendStatus("offline");
         setBackendMsg("Server responded but is not in healthy state.");
@@ -151,8 +151,8 @@ export function SettingsPage({
                   backendStatus === "online"
                     ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
                     : backendStatus === "checking"
-                    ? "border-yellow-500/40 bg-yellow-500/10 text-yellow-400"
-                    : "border-red-500/40 bg-red-500/10 text-red-400"
+                      ? "border-yellow-500/40 bg-yellow-500/10 text-yellow-400"
+                      : "border-red-500/40 bg-red-500/10 text-red-400"
                 )}
               >
                 {backendStatus === "online" ? "● Connected" : backendStatus === "checking" ? "Checking..." : "● Offline"}
@@ -160,7 +160,7 @@ export function SettingsPage({
             }
           >
             <p className="text-[9.5px] leading-relaxed text-[#f5f5f78c]">
-              Connect your hosted Render backend URL (e.g. <span className="mono text-white/80">https://nexora-backend.onrender.com</span>) to execute live Gemini AI audio forensics from Vercel or any browser.
+              Connect your hosted Render backend URL (e.g. <span className="mono text-white/80">https://nexora-backend.onrender.com</span>) to execute live Nexora AI audio forensics from Vercel or any browser.
             </p>
 
             <div className="mt-3 flex flex-col sm:flex-row gap-2">

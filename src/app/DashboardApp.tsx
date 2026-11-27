@@ -9,6 +9,7 @@ import {
   History,
   Lock,
   Menu,
+  Mic,
   Moon,
   Radio,
   Search,
@@ -28,12 +29,14 @@ import { ReportPage } from "./pages/ReportPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { SettingsPage } from "./pages/Settings";
 import { LiveAnalysisPage } from "./pages/LiveAnalysisPage";
+import { DualAudioRecorder } from "./pages/DualAudioRecorder";
 
-export type DashboardTab = "overview" | "upload" | "live" | "report" | "history" | "settings";
+export type DashboardTab = "overview" | "upload" | "record" | "live" | "report" | "history" | "settings";
 
 const TABS: { id: DashboardTab; label: string; icon: typeof Activity }[] = [
   { id: "overview", label: "Dashboard", icon: Activity },
   { id: "upload", label: "Upload & Audit", icon: Upload },
+  { id: "record", label: "Dual Audio Capture", icon: Mic },
   { id: "live", label: "Live Analysis", icon: Radio },
   { id: "history", label: "Analysis Archive", icon: History },
   { id: "settings", label: "SecOps Controls", icon: SlidersHorizontal },
@@ -207,7 +210,7 @@ export function DashboardApp({
       </div>
 
       {/* 2. MAIN WORKSPACE CONTENT */}
-      <div className="lg:pl-[104px] pr-4 sm:pr-6 lg:pr-8 pl-4 sm:pl-6 pt-5 pb-28 lg:pb-16 max-w-7xl mx-auto">
+      <div className="lg:pl-[104px] pr-4 sm:pr-6 lg:pr-8 pl-4 sm:pl-6 pt-5 pb-28 lg:pb-16 max-w-7xl mx-auto w-full min-w-0">
         {/* TOP HEADER BAR */}
         <header className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           {/* Left Greeting & Info */}
@@ -227,7 +230,7 @@ export function DashboardApp({
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
               </h1>
               <p className="text-xs text-white/60 hidden sm:block">
-                Gemini AI Call Recording Analysis
+                Nexora AI Call Recording Analysis
               </p>
             </div>
           </div>
@@ -293,6 +296,7 @@ export function DashboardApp({
           {tab === "overview" && (
             <OverviewPage
               onOpenUpload={() => go("upload")}
+              onOpenRecord={() => go("record")}
               onOpenReport={openReport}
               onOpenHistory={() => go("history")}
             />
@@ -300,6 +304,13 @@ export function DashboardApp({
 
           {tab === "upload" && (
             <UploadPage
+              onAnalysisComplete={(recId) => openReport(recId)}
+              onCancel={() => go("overview")}
+            />
+          )}
+
+          {tab === "record" && (
+            <DualAudioRecorder
               onAnalysisComplete={(recId) => openReport(recId)}
               onCancel={() => go("overview")}
             />

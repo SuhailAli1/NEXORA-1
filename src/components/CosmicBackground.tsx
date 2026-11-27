@@ -42,6 +42,9 @@ export function CosmicBackground() {
             "radial-gradient(circle at 32% 32%, color-mix(in srgb, var(--color-text) 18%, #171821) 0%, #10121a 40%, var(--color-bg) 80%, #000000 100%)",
           boxShadow:
             "inset -40px -40px 90px rgba(0, 0, 0, 0.98), inset 6px 6px 25px rgba(255, 255, 255, 0.15), 0 0 100px color-mix(in srgb, var(--color-primary) 20%, transparent)",
+          /* Clamp planet size on tiny mobile to avoid overflow */
+          maxWidth: "calc(100vw + 48px)",
+          maxHeight: "calc(100vw + 48px)",
         }}
       >
         {/* Subtle Crater Texture Layers */}
@@ -71,14 +74,14 @@ export function CosmicBackground() {
 
       {/* 3. Glowing Celestial Nebula Light (Bottom-Left & Bottom Edge) - dynamically tinted by theme */}
       <div
-        className="absolute -bottom-24 -left-20 w-[600px] h-[550px] sm:w-[850px] sm:h-[700px] rounded-full blur-[140px] pointer-events-none transition-all duration-700"
+        className="absolute -bottom-24 -left-20 w-[min(600px,90vw)] h-[550px] sm:w-[min(850px,95vw)] sm:h-[700px] rounded-full blur-[140px] pointer-events-none transition-all duration-700"
         style={{
           background:
             "radial-gradient(circle, color-mix(in srgb, var(--color-primary) 35%, transparent) 0%, color-mix(in srgb, var(--color-accent) 20%, transparent) 45%, transparent 75%)",
         }}
       />
       <div
-        className="absolute bottom-0 right-1/4 w-[500px] h-[300px] blur-[120px] pointer-events-none transition-all duration-700"
+        className="absolute bottom-0 right-1/4 w-[min(500px,80vw)] h-[300px] blur-[120px] pointer-events-none transition-all duration-700"
         style={{
           background:
             "radial-gradient(ellipse, color-mix(in srgb, var(--color-accent) 22%, transparent) 0%, transparent 70%)",

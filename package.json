@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:all": "node scripts/run-all.js",
     "backend": "node scripts/run-backend.js",
-    "start": "python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000",
+    "start": "node scripts/run-backend.js",
     "build": "vite build",
     "preview": "vite preview"
   },

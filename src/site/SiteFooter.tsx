@@ -195,7 +195,7 @@ export function SiteFooter({
             © 2026 Nexora Digital Protection. All rights reserved.
           </p>
           <div className="flex items-center gap-4 mono opacity-60">
-            <span>Gemini AI Powered</span>
+            <span>Nexora AI Powered</span>
             <span>·</span>
             <span>Zero Cloud Retention</span>
             <span>·</span>

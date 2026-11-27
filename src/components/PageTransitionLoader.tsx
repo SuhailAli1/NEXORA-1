@@ -10,7 +10,7 @@ export function InitialLoadingScreen({ onFinished }: { onFinished?: () => void }
     const phases = [
       { at: 20, text: "CALIBRATING FORENSIC AUDIO PIPELINE..." },
       { at: 50, text: "LOADING ZERO-TRUST SECURITY ENCLAVE..." },
-      { at: 80, text: "CONNECTING GEMINI AI NEURAL MATRIX..." },
+      { at: 80, text: "CONNECTING Nexora AI NEURAL MATRIX..." },
       { at: 98, text: "SYSTEM SECURED · NEXORA V3.0 ONLINE" },
     ];
 

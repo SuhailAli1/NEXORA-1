@@ -74,8 +74,8 @@ export function HomePage({
       a: "Nexora natively accepts all standard call recording formats including MP3, WAV, M4A, AAC, OGG, FLAC, and WebM up to 50MB per recording.",
     },
     {
-      q: "How does the Gemini AI analyze phone recordings?",
-      a: "Audio is securely ingested through Google's Gemini multimodal intelligence engine. It performs word-for-word multilingual transcription, attributes speaker turns with timestamps, and contextually evaluates speech against 6 core social engineering vectors without relying on naive keyword flags.",
+      q: "How does the Nexora AI analyze phone recordings?",
+      a: "Audio is securely ingested through Nexora AI multimodal intelligence engine. It performs word-for-word multilingual transcription, attributes speaker turns with timestamps, and contextually evaluates speech against 6 core social engineering vectors without relying on naive keyword flags.",
     },
     {
       q: "Are my uploaded call recordings stored permanently in the cloud?",
@@ -93,18 +93,18 @@ export function HomePage({
       <section className="relative pt-24 sm:pt-32 pb-14 sm:pb-20 overflow-hidden">
         {/* Ambient Top Glow */}
         <div
-          className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[900px] -translate-x-1/2 rounded-full opacity-20 blur-[140px]"
+          className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[min(900px,100vw)] -translate-x-1/2 rounded-full opacity-20 blur-[140px]"
           style={{ backgroundColor: "var(--color-primary)" }}
         />
 
         <div className="shell relative z-10">
           {/* Top Ticker */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Chip dot>Nexora v3.0 · Gemini AI Forensic Call Analysis</Chip>
+            <Chip dot>Nexora v3.0 · Nexora AI Forensic Call Analysis</Chip>
             <div className="mono hidden items-center gap-3 text-[9px] uppercase tracking-[0.16em] opacity-60 sm:flex">
               <span>Audio Upload</span>
               <span className="h-px w-4 bg-current opacity-30" />
-              <span>Gemini Transcription</span>
+              <span>Nexora Transcription</span>
               <span className="h-px w-4 bg-current opacity-30" />
               <span>Fraud Risk Audit</span>
             </div>
@@ -120,7 +120,7 @@ export function HomePage({
             </h1>
 
             <p className="mt-6 text-base sm:text-lg max-w-2xl opacity-80 leading-relaxed font-normal">
-              Upload any recorded phone conversation. Google Gemini AI delivers instantaneous forensic transcription,
+              Upload any recorded phone conversation. Nexora AI delivers instantaneous forensic transcription,
               exposes psychological manipulation tactics, and computes an explainable 0–100 scam risk score.
             </p>
 
@@ -130,7 +130,7 @@ export function HomePage({
                 <Lock className="h-3 w-3 text-emerald-400" /> Zero Cloud Retention
               </span>
               <span>•</span>
-              <span>Gemini Multi-Modal Tokenizer</span>
+              <span>Nexora Multi-Modal Tokenizer</span>
               <span>•</span>
               <span>Emergency-Aware Context Guard</span>
             </div>
@@ -139,7 +139,7 @@ export function HomePage({
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <LiquidButton
                 onClick={() => onOpenApp("upload")}
-                className="px-6 py-3.5 text-sm font-semibold rounded-full border border-white/30 text-white shadow-2xl hover:scale-105 transition-transform"
+                className="px-6 py-3.5 text-sm font-semibold rounded-full border border-white/30 text-white shadow-2xl sm:hover:scale-105 transition-transform"
               >
                 <span className="flex items-center gap-2">
                   <Upload className="h-4 w-4" /> Upload Recording to Audit
@@ -163,7 +163,7 @@ export function HomePage({
             >
               <span className="flex items-center gap-1.5 font-semibold text-emerald-400">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Gemini 2.5 Engine Online
+                Nexora AI Engine Online
               </span>
               <span>|</span>
               <span>Sub-3s Turnaround</span>
@@ -194,11 +194,10 @@ export function HomePage({
                     key={sc.title}
                     type="button"
                     onClick={() => setActiveTabScenario(idx)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
-                      activeTabScenario === idx
-                        ? "bg-white text-black shadow-md"
-                        : "bg-white/5 text-white/70 hover:bg-white/10"
-                    }`}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${activeTabScenario === idx
+                      ? "bg-white text-black shadow-md"
+                      : "bg-white/5 text-white/70 hover:bg-white/10"
+                      }`}
                   >
                     {sc.title}
                   </button>
@@ -215,11 +214,10 @@ export function HomePage({
                 </span>
                 <div className="my-3 flex items-center justify-center">
                   <div
-                    className={`grid h-24 w-24 place-items-center rounded-full border-4 ${
-                      sampleScenarios[activeTabScenario].score >= 60
-                        ? "border-[#ff7868] text-[#ff7868]"
-                        : "border-[#a5cbb9] text-[#a5cbb9]"
-                    }`}
+                    className={`grid h-24 w-24 place-items-center rounded-full border-4 ${sampleScenarios[activeTabScenario].score >= 60
+                      ? "border-[#ff7868] text-[#ff7868]"
+                      : "border-[#a5cbb9] text-[#a5cbb9]"
+                      }`}
                   >
                     <span className="text-3xl font-bold tabular-nums">
                       {sampleScenarios[activeTabScenario].score}
@@ -227,11 +225,10 @@ export function HomePage({
                   </div>
                 </div>
                 <p
-                  className={`text-xs font-bold uppercase tracking-wider ${
-                    sampleScenarios[activeTabScenario].score >= 60
-                      ? "text-[#ff9a8f]"
-                      : "text-[#a5cbb9]"
-                  }`}
+                  className={`text-xs font-bold uppercase tracking-wider ${sampleScenarios[activeTabScenario].score >= 60
+                    ? "text-[#ff9a8f]"
+                    : "text-[#a5cbb9]"
+                    }`}
                 >
                   {sampleScenarios[activeTabScenario].level}
                 </p>
@@ -292,8 +289,8 @@ export function HomePage({
                 },
                 {
                   step: "02",
-                  title: "Gemini AI Forensic Scan",
-                  desc: "Google Gemini automatically transcribes spoken speech, identifies speakers, and cross-evaluates psychological coercion patterns.",
+                  title: "Nexora AI Forensic Scan",
+                  desc: "Nexora AI automatically transcribes spoken speech, identifies speakers, and cross-evaluates psychological coercion patterns.",
                   icon: Sparkles,
                 },
                 {
@@ -327,7 +324,7 @@ export function HomePage({
                 Detection Taxonomy
               </span>
               <h2 className="text-2xl sm:text-4xl font-bold text-white mt-2">
-                What Gemini Detects Inside Conversations
+                What Nexora Detects Inside Conversations
               </h2>
             </div>
 
@@ -398,7 +395,7 @@ export function HomePage({
                   &lt; 3.0s
                 </p>
                 <p className="mono text-[8px] uppercase tracking-wider text-white/50 mt-1">
-                  Average Gemini Analysis Time
+                  Average Nexora Analysis Time
                 </p>
               </div>
               <div>
@@ -444,9 +441,8 @@ export function HomePage({
                   >
                     <span>{f.q}</span>
                     <ChevronDown
-                      className={`h-4 w-4 text-white/50 transition-transform ${
-                        activeFaq === i ? "rotate-180" : ""
-                      }`}
+                      className={`h-4 w-4 text-white/50 transition-transform ${activeFaq === i ? "rotate-180" : ""
+                        }`}
                     />
                   </button>
                   {activeFaq === i && (

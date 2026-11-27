@@ -68,7 +68,7 @@ export function ReportPage({
       audioRef.current.pause();
       setIsPlaying(false);
     } else {
-      audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+      audioRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
     }
   };
 
@@ -82,7 +82,7 @@ export function ReportPage({
       seconds = parts[0] * 3600 + parts[1] * 60 + parts[2];
     }
     audioRef.current.currentTime = seconds;
-    audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+    audioRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
   };
 
   if (loading) {
@@ -148,7 +148,7 @@ export function ReportPage({
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Audits
           </button>
           <span className="mono text-[9px] uppercase tracking-wider text-[#E15B48] font-bold">
-            Gemini Forensic Report · {recording.id}
+            Nexora Forensic Report · {recording.id}
           </span>
         </div>
 
@@ -181,13 +181,12 @@ export function ReportPage({
 
             <div className="my-4 relative grid h-28 w-28 place-items-center">
               <div
-                className={`grid h-28 w-28 place-items-center rounded-full border-4 ${
-                  isHigh
+                className={`grid h-28 w-28 place-items-center rounded-full border-4 ${isHigh
                     ? "border-[#ff7868] text-[#ff7868] shadow-[0_0_30px_rgba(255,120,104,0.3)]"
                     : isSafe
-                    ? "border-emerald-400 text-emerald-400 shadow-[0_0_30px_rgba(52,211,153,0.3)]"
-                    : "border-amber-400 text-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.3)]"
-                }`}
+                      ? "border-emerald-400 text-emerald-400 shadow-[0_0_30px_rgba(52,211,153,0.3)]"
+                      : "border-amber-400 text-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.3)]"
+                  }`}
               >
                 <div className="text-center">
                   <span className="text-4xl font-bold tabular-nums block leading-none">
@@ -199,9 +198,8 @@ export function ReportPage({
             </div>
 
             <p
-              className={`text-sm font-bold uppercase tracking-wider ${
-                isHigh ? "text-[#ff9a8f]" : isSafe ? "text-emerald-400" : "text-amber-400"
-              }`}
+              className={`text-sm font-bold uppercase tracking-wider ${isHigh ? "text-[#ff9a8f]" : isSafe ? "text-emerald-400" : "text-amber-400"
+                }`}
             >
               {report.risk_level}
             </p>
@@ -302,11 +300,10 @@ export function ReportPage({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-white">{ind.category}</span>
                     <span
-                      className={`mono text-[7px] uppercase font-bold rounded px-1.5 py-0.5 ${
-                        ind.severity === "Critical"
+                      className={`mono text-[7px] uppercase font-bold rounded px-1.5 py-0.5 ${ind.severity === "Critical"
                           ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
                           : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                      }`}
+                        }`}
                     >
                       {ind.severity}
                     </span>
@@ -405,11 +402,10 @@ export function ReportPage({
             filteredTranscript.map((turn, i) => (
               <div
                 key={i}
-                className={`rounded-xl border p-3 text-xs transition-all ${
-                  turn.is_suspicious || (turn.flags && turn.flags.length > 0)
+                className={`rounded-xl border p-3 text-xs transition-all ${turn.is_suspicious || (turn.flags && turn.flags.length > 0)
                     ? "border-[#ff7868]/30 bg-[#ff7868]/5"
                     : "border-white/6 bg-white/[0.02]"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-2">

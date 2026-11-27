@@ -123,7 +123,7 @@ export function FriendsScoreCard({ className }: { className?: string }) {
         {friends.map((f) => (
           <div key={f.name} className="flex items-center justify-between gap-3">
             {/* Avatar & Name */}
-            <div className="flex items-center gap-3 min-w-[130px]">
+            <div className="flex items-center gap-3 min-w-0 flex-1 sm:min-w-[130px] sm:flex-none">
               <img
                 src={f.avatar}
                 alt={f.name}

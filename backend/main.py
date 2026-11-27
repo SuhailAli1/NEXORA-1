@@ -25,6 +25,7 @@ try:
     from backend.gemini_service import (
         analyze_recording_with_gemini,
         analyze_transcript_with_gemini,
+        get_gemini_api_key,
         GEMINI_API_KEY,
         GEMINI_MODEL
     )
@@ -42,6 +43,7 @@ except ImportError:
     from gemini_service import (
         analyze_recording_with_gemini,
         analyze_transcript_with_gemini,
+        get_gemini_api_key,
         GEMINI_API_KEY,
         GEMINI_MODEL
     )
@@ -56,7 +58,7 @@ except ImportError:
         delete_recording_entry
     )
 
-load_dotenv()
+load_dotenv(_repo_dir / ".env", override=True)
 
 MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", 50))
 MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024
@@ -79,7 +81,7 @@ app.add_middleware(
 
 @app.get("/")
 async def root():
-    has_gemini = bool(GEMINI_API_KEY and GEMINI_API_KEY != "your_new_api_key")
+    has_gemini = bool(get_gemini_api_key())
     return {
         "status": "online",
         "service": "Nexora Digital Protection API",
@@ -114,7 +116,7 @@ manager = ConnectionManager()
 
 @app.get("/api/health")
 async def health_check():
-    has_gemini = bool(GEMINI_API_KEY and GEMINI_API_KEY != "your_new_api_key")
+    has_gemini = bool(get_gemini_api_key())
     return {
         "status": "healthy",
         "service": "NullPoint AI Call Security",
@@ -415,6 +417,79 @@ async def websocket_live_endpoint(websocket: WebSocket):
         manager.disconnect(websocket)
     except Exception:
         manager.disconnect(websocket)
+
+
+@app.websocket("/ws/transcribe")
+async def websocket_transcribe_proxy(websocket: WebSocket, language: str = "en"):
+    """
+    Secure WebSocket proxy for real-time speech transcription.
+    Keeps DEEPGRAM_API_KEY strictly on the backend (.env) so no API keys are exposed to the browser.
+    """
+    await websocket.accept()
+    load_dotenv(_repo_dir / ".env", override=True)
+    deepgram_key = os.getenv("DEEPGRAM_API_KEY", "").strip()
+    if not deepgram_key:
+        await websocket.close(code=1008, reason="Transcription API key not configured on server.")
+        return
+
+    import websockets
+    from urllib.parse import urlencode
+
+    params = urlencode({
+        "model": "nova-3",
+        "language": (language or "en").split("-")[0],
+        "encoding": "linear16",
+        "sample_rate": "16000",
+        "channels": "1",
+        "smart_format": "true",
+        "interim_results": "true",
+        "endpointing": "400",
+        "utterance_end_ms": "1200",
+        "punctuate": "true",
+    })
+    dg_url = f"wss://api.deepgram.com/v1/listen?{params}"
+    headers = {"Authorization": f"Token {deepgram_key}"}
+
+    try:
+        # Support both websockets>=14 (additional_headers) and websockets 10-13 (extra_headers)
+        try:
+            dg_cm = websockets.connect(dg_url, additional_headers=headers)
+        except TypeError:
+            dg_cm = websockets.connect(dg_url, extra_headers=headers)
+
+        async with dg_cm as dg_ws:
+            async def client_to_dg():
+                try:
+                    while True:
+                        msg = await websocket.receive()
+                        if msg.get("type") == "websocket.disconnect":
+                            break
+                        if msg.get("bytes") is not None:
+                            await dg_ws.send(msg["bytes"])
+                        elif msg.get("text") is not None:
+                            await dg_ws.send(msg["text"])
+                except WebSocketDisconnect:
+                    pass
+                except Exception:
+                    pass
+
+            async def dg_to_client():
+                try:
+                    async for message in dg_ws:
+                        if isinstance(message, bytes):
+                            await websocket.send_bytes(message)
+                        else:
+                            await websocket.send_text(message)
+                except Exception:
+                    pass
+
+            await asyncio.gather(client_to_dg(), dg_to_client(), return_exceptions=True)
+    except Exception as e:
+        print(f"[Transcribe Proxy] Deepgram connection error: {e}")
+        try:
+            await websocket.close(code=1011, reason="Transcription upstream error")
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

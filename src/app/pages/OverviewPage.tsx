@@ -29,10 +29,12 @@ import { LiquidButton } from "../../components/ui/liquid-glass-button";
 
 export function OverviewPage({
   onOpenUpload,
+  onOpenRecord,
   onOpenReport,
   onOpenHistory,
 }: {
   onOpenUpload: () => void;
+  onOpenRecord?: () => void;
   onOpenReport: (recordingId: string) => void;
   onOpenHistory: () => void;
 }) {
@@ -73,13 +75,13 @@ export function OverviewPage({
       {/* 1. WELCOME & ACTION BANNER */}
       <div className="relative overflow-hidden rounded-[26px] border border-white/14 bg-gradient-to-r from-[rgba(25,25,35,0.85)] via-[rgba(20,20,28,0.75)] to-[rgba(15,15,22,0.85)] p-6 sm:p-8 backdrop-blur-[32px] shadow-2xl">
         <div className="pointer-events-none absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#E15B48]/15 blur-3xl" />
-        
+
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           <div className="max-w-2xl">
             <div className="flex items-center gap-2 mb-2">
               <span className="mono text-[9px] uppercase tracking-wider text-[#E15B48] font-bold flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Gemini AI Call Security Suite
+                Nexora AI Call Security Suite
               </span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
@@ -99,6 +101,17 @@ export function OverviewPage({
               <Upload className="h-4 w-4" />
               Upload Recording
             </LiquidButton>
+
+            {onOpenRecord && (
+              <button
+                type="button"
+                onClick={onOpenRecord}
+                className="rounded-full border border-[#E15B48]/50 bg-[#E15B48]/20 hover:bg-[#E15B48]/30 px-5 py-3 text-xs font-semibold text-white transition-all hover:scale-105 flex items-center gap-2 shadow-[0_0_20px_rgba(225,91,72,0.25)]"
+              >
+                <Radio className="h-4 w-4 text-[#E15B48] animate-pulse" />
+                Record Dual Audio
+              </button>
+            )}
 
             <button
               type="button"
@@ -172,7 +185,7 @@ export function OverviewPage({
           <Upload className="h-6 w-6" />
         </div>
         <h3 className="text-base font-bold text-white mt-3">
-          Drop a new phone recording here to audit with Gemini
+          Drop a new phone recording here to audit with Nexora
         </h3>
         <p className="text-xs text-white/50 mt-1 max-w-md mx-auto">
           Supports MP3, WAV, M4A, AAC, OGG up to 50MB. Click to open the upload studio and preview the audio waveform.
@@ -216,13 +229,12 @@ export function OverviewPage({
                 >
                   <div className="flex items-start sm:items-center gap-3 min-w-0">
                     <span
-                      className={`grid h-10 w-10 flex-none place-items-center rounded-xl border ${
-                        isHigh
+                      className={`grid h-10 w-10 flex-none place-items-center rounded-xl border ${isHigh
                           ? "border-[#ff7868]/30 bg-[#ff7868]/10 text-[#ff7868]"
                           : isSafe
-                          ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
-                          : "border-amber-400/30 bg-amber-400/10 text-amber-400"
-                      }`}
+                            ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
+                            : "border-amber-400/30 bg-amber-400/10 text-amber-400"
+                        }`}
                     >
                       <FileAudio className="h-5 w-5" />
                     </span>
@@ -240,22 +252,20 @@ export function OverviewPage({
                     <div className="text-right">
                       <span className="mono text-[8px] text-white/40 block">Score</span>
                       <span
-                        className={`text-sm font-bold tabular-nums ${
-                          isHigh ? "text-[#ff7868]" : isSafe ? "text-emerald-400" : "text-amber-400"
-                        }`}
+                        className={`text-sm font-bold tabular-nums ${isHigh ? "text-[#ff7868]" : isSafe ? "text-emerald-400" : "text-amber-400"
+                          }`}
                       >
                         {rec.risk_score ?? 0}/100
                       </span>
                     </div>
 
                     <span
-                      className={`rounded-full px-2.5 py-1 text-[8px] font-bold uppercase tracking-wider border ${
-                        isHigh
+                      className={`rounded-full px-2.5 py-1 text-[8px] font-bold uppercase tracking-wider border ${isHigh
                           ? "border-[#ff7868]/30 bg-[#ff7868]/10 text-[#ff9a8f]"
                           : isSafe
-                          ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
-                          : "border-amber-400/30 bg-amber-400/10 text-amber-300"
-                      }`}
+                            ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
+                            : "border-amber-400/30 bg-amber-400/10 text-amber-300"
+                        }`}
                     >
                       {rec.risk_level ?? "Analyzed"}
                     </span>

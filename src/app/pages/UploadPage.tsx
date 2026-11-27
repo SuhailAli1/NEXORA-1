@@ -6,6 +6,7 @@ import {
   Loader2,
   Pause,
   Play,
+  Radio,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -15,15 +16,20 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { api, type RecordingMetadata } from "../../lib/api";
+import { cn } from "../../utils/cn";
 import { LiquidButton } from "../../components/ui/liquid-glass-button";
+import { DualAudioRecorder } from "./DualAudioRecorder";
 
 export function UploadPage({
+  initialMode = "upload",
   onAnalysisComplete,
   onCancel,
 }: {
+  initialMode?: "upload" | "record";
   onAnalysisComplete: (recordingId: string) => void;
   onCancel: () => void;
 }) {
+  const [mode, setMode] = useState<"upload" | "record">(initialMode);
   const [file, setFile] = useState<File | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -39,7 +45,7 @@ export function UploadPage({
   const stages = [
     { key: "uploading", label: "1. Uploading Recording to Secure Server" },
     { key: "validating", label: "2. Validating Audio File Integrity & Lossless Gain" },
-    { key: "transcribing", label: "3. Generating Complete Transcript with Gemini AI" },
+    { key: "transcribing", label: "3. Generating Complete Transcript with Nexora AI" },
     { key: "detecting", label: "4. Detecting Suspicious Statements & Urgency Cadence" },
     { key: "evaluating", label: "5. Evaluating Fraud Indicators (OTP, Warrants, Transfers)" },
     { key: "finalizing", label: "6. Generating Explainable 0–100 Forensic Risk Report" },
@@ -87,7 +93,7 @@ export function UploadPage({
       audioRef.current.pause();
       setIsPlaying(false);
     } else {
-      audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+      audioRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
     }
   };
 
@@ -118,8 +124,8 @@ export function UploadPage({
       await new Promise((r) => setTimeout(r, 700));
 
       setProcessingStage("evaluating");
-      
-      // Call backend Gemini AI analysis
+
+      // Call backend Nexora AI analysis
       const analysisRes = await api.analyzeRecording(recId);
 
       setProcessingStage("finalizing");
@@ -134,8 +140,81 @@ export function UploadPage({
     }
   };
 
+  if (mode === "record") {
+    return (
+      <div className="space-y-6">
+        {/* Capture Mode Switcher */}
+        <div className="flex items-center gap-2 p-1.5 bg-black/40 border border-white/10 rounded-2xl w-fit">
+          <button
+            type="button"
+            onClick={() => setMode("upload")}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all",
+              mode === "upload"
+                ? "bg-white text-black shadow-md shadow-white/10"
+                : "text-white/60 hover:text-white"
+            )}
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>Upload Audio File</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("record")}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all",
+              mode === "record"
+                ? "bg-[#E15B48] text-white shadow-md shadow-[#E15B48]/30"
+                : "text-white/60 hover:text-white"
+            )}
+          >
+            <Radio className="h-3.5 w-3.5" />
+            <span>Live Dual Audio Capture</span>
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse ml-0.5" />
+          </button>
+        </div>
+
+        <DualAudioRecorder
+          onAnalysisComplete={onAnalysisComplete}
+          onCancel={onCancel}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {/* Capture Mode Switcher */}
+      <div className="flex items-center gap-2 p-1.5 bg-black/40 border border-white/10 rounded-2xl w-fit">
+        <button
+          type="button"
+          onClick={() => setMode("upload")}
+          className={cn(
+            "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all",
+            mode === "upload"
+              ? "bg-white text-black shadow-md shadow-white/10"
+              : "text-white/60 hover:text-white"
+          )}
+        >
+          <Upload className="h-3.5 w-3.5" />
+          <span>Upload Audio File</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("record")}
+          className={cn(
+            "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all",
+            mode === "record"
+              ? "bg-[#E15B48] text-white shadow-md shadow-[#E15B48]/30"
+              : "text-white/60 hover:text-white"
+          )}
+        >
+          <Radio className="h-3.5 w-3.5" />
+          <span>Live Dual Audio Capture</span>
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse ml-0.5" />
+        </button>
+      </div>
+
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
         <div>
@@ -194,7 +273,7 @@ export function UploadPage({
 
           <div>
             <h3 className="text-xl font-bold text-white">
-              {isUploading ? "Uploading Audio Recording..." : "Gemini AI Forensic Analysis in Progress"}
+              {isUploading ? "Uploading Audio Recording..." : "Nexora AI Forensic Analysis in Progress"}
             </h3>
             <p className="text-xs text-white/60 mt-1">
               {file?.name} · {(file ? file.size / (1024 * 1024) : 0).toFixed(2)} MB
@@ -205,7 +284,7 @@ export function UploadPage({
           <div className="max-w-md mx-auto w-full">
             <div className="flex justify-between mono text-[9px] text-white/60 mb-2">
               <span>{isUploading ? `Upload: ${uploadPercent}%` : "Multi-Modal AI Scan"}</span>
-              <span>Gemini 2.5 Engine</span>
+              <span>Nexora AI Engine</span>
             </div>
             <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
               <div
@@ -227,13 +306,12 @@ export function UploadPage({
               return (
                 <div
                   key={stg.key}
-                  className={`flex items-center gap-2.5 text-xs transition-colors ${
-                    isPast
-                      ? "text-emerald-400 font-medium"
-                      : isCurrent
+                  className={`flex items-center gap-2.5 text-xs transition-colors ${isPast
+                    ? "text-emerald-400 font-medium"
+                    : isCurrent
                       ? "text-white font-bold"
                       : "text-white/30"
-                  }`}
+                    }`}
                 >
                   {isPast ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-400 flex-none" />
@@ -274,7 +352,7 @@ export function UploadPage({
 
           <div className="mt-8 pt-6 border-t border-white/8 flex flex-wrap items-center justify-center gap-6 mono text-[8px] uppercase tracking-wider text-white/40">
             <span>• Zero Cloud Retention</span>
-            <span>• Instant Gemini 2.5 Analysis</span>
+            <span>• Instant Nexora AI Analysis</span>
             <span>• Explainable 0–100 Risk Score</span>
           </div>
         </div>
@@ -348,7 +426,7 @@ export function UploadPage({
           {/* Explicit Analyze CTA */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
             <p className="text-xs text-white/60 max-w-md">
-              Clicking "Analyze Recording" uploads this audio to the backend and triggers Google Gemini forensic evaluation.
+              Clicking "Analyze Recording" uploads this audio to the backend and triggers Nexora AI forensic evaluation.
             </p>
 
             <LiquidButton
@@ -356,7 +434,7 @@ export function UploadPage({
               className="px-6 py-3.5 text-xs font-semibold text-white border border-white/30 rounded-full hover:scale-105 transition-transform flex items-center justify-center gap-2"
             >
               <Sparkles className="h-4 w-4" />
-              Analyze Recording with Gemini →
+              Analyze Recording with Nexora →
             </LiquidButton>
           </div>
         </div>

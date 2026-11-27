@@ -57,9 +57,9 @@ export function TechnologyPage({
     },
     {
       num: "02",
-      title: "Gemini Multimodal Tokenization",
+      title: "Nexora Multimodal Tokenization",
       badge: "Speech Engine",
-      desc: "Audio waveforms are fed directly into Google Gemini's native audio tokenizer, capturing cadence, pauses, emotional intensity, and multilingual speech.",
+      desc: "Audio waveforms are fed directly into Nexora's native audio tokenizer, capturing cadence, pauses, emotional intensity, and multilingual speech.",
       details: [
         "Direct audio-to-text tokenization without intermediate lossy STT",
         "Automatic language identification across 40+ dialects",
@@ -136,10 +136,10 @@ export function TechnologyPage({
           {/* Title Header */}
           <div className="mt-6 max-w-3xl">
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-[1.05]">
-              Gemini AI Forensic Architecture &amp; Pipeline
+              Nexora AI Forensic Architecture &amp; Pipeline
             </h1>
             <p className="mt-4 text-sm sm:text-base text-white/70 leading-relaxed max-w-2xl">
-              Nexora rejects naive keyword-matching. We combine Google Gemini's audio multimodal intelligence
+              Nexora rejects naive keyword-matching. We combine Nexora's audio multimodal intelligence
               with an explainable social engineering risk-scoring engine to detect telephone coercion with mathematical rigor.
             </p>
           </div>
@@ -168,11 +168,10 @@ export function TechnologyPage({
                   key={stg.num}
                   type="button"
                   onClick={() => setActivePipelineStage(i)}
-                  className={`p-3 rounded-2xl border text-left transition-all ${
-                    activePipelineStage === i
+                  className={`p-3 rounded-2xl border text-left transition-all ${activePipelineStage === i
                       ? "border-white/40 bg-white/15 text-white shadow-lg"
                       : "border-white/8 bg-white/[0.02] text-white/50 hover:bg-white/[0.06] hover:text-white"
-                  }`}
+                    }`}
                 >
                   <span className="mono text-[9px] block opacity-60 font-semibold">{stg.num}</span>
                   <p className="text-xs font-bold truncate mt-1">{stg.title}</p>
@@ -318,11 +317,10 @@ export function TechnologyPage({
                       <td className="py-3.5 px-4 font-mono font-bold text-white">{row.weight}</td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`rounded px-2 py-0.5 text-[9px] font-semibold uppercase ${
-                            row.severity === "Critical"
+                          className={`rounded px-2 py-0.5 text-[9px] font-semibold uppercase ${row.severity === "Critical"
                               ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
                               : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                          }`}
+                            }`}
                         >
                           {row.severity}
                         </span>
@@ -352,7 +350,7 @@ export function TechnologyPage({
                   <thead>
                     <tr className="border-b border-white/10 text-white/50 mono uppercase text-[8px]">
                       <th className="pb-3">Evaluation Metric</th>
-                      <th className="pb-3 px-4 text-emerald-400 font-bold">Nexora (Gemini 2.5)</th>
+                      <th className="pb-3 px-4 text-emerald-400 font-bold">Nexora (Nexora AI)</th>
                       <th className="pb-3 px-4">Traditional Regex / Wordlists</th>
                       <th className="pb-3 px-4">Human SOC Review</th>
                     </tr>

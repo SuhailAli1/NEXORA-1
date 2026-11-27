@@ -1,6 +1,6 @@
 /**
  * NullPoint Call Security - Client API Layer
- * Connects frontend dashboard with backend Gemini audio recording analysis and SQLite database.
+ * Connects frontend dashboard with backend Nexora audio recording analysis and SQLite database.
  */
 
 export interface FraudIndicator {
@@ -80,7 +80,7 @@ export function getBackendUrl(): string {
     if (saved && saved.trim()) {
       return saved.trim().replace(/\/+$/, "");
     }
-  } catch {}
+  } catch { }
 
   const envUrl = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "") as string;
   if (envUrl && envUrl.trim()) {
@@ -97,7 +97,7 @@ export function setBackendUrl(url: string): void {
     } else {
       localStorage.setItem("nexora_backend_url", url.trim().replace(/\/+$/, ""));
     }
-  } catch {}
+  } catch { }
 }
 
 export function getWebSocketUrl(): string {
@@ -112,9 +112,25 @@ export function getWebSocketUrl(): string {
     }
   }
 
-  return window.location.protocol === "https:"
-    ? `wss://${window.location.host}/ws/live`
-    : `ws://${window.location.hostname}:8000/ws/live`;
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}/ws/live`;
+}
+
+export function getTranscribeWebSocketUrl(language = "en"): string {
+  const lang = encodeURIComponent(language.split("-")[0] || "en");
+  const backend = getBackendUrl();
+  if (backend) {
+    try {
+      const parsed = new URL(backend);
+      const protocol = parsed.protocol === "https:" ? "wss:" : "ws:";
+      return `${protocol}//${parsed.host}/ws/transcribe?language=${lang}`;
+    } catch {
+      // Fallback if not absolute URL
+    }
+  }
+
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}/ws/transcribe?language=${lang}`;
 }
 
 export const api = {
@@ -137,7 +153,7 @@ export const api = {
       const res = await fetch(`${base}/api/health`);
       return await res.json();
     } catch {
-      return { status: "offline", gemini_configured: false };
+      return { status: "offline", nexora_configured: false };
     }
   },
 
@@ -250,20 +266,28 @@ export const api = {
 
   async analyzeLiveTranscript(transcript: string): Promise<AnalysisReport> {
     const base = getBackendUrl();
-    const res = await fetch(`${base}/api/analyze-live`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ transcript }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${base}/api/analyze-live`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ transcript }),
+      });
+    } catch (networkErr: any) {
+      throw new Error("Cannot reach backend server. Please run 'start-backend.bat' or 'npm run backend' to start the local API on port 8000.");
+    }
 
     if (!res.ok) {
       if (res.status === 429) {
-        throw new Error("RATE_LIMIT: Rate limit exceeded. Slowing down.");
+        throw new Error("RATE_LIMIT: Live analysis is limited to 15 requests per minute. Please wait a few seconds.");
+      }
+      if (res.status === 503) {
+        throw new Error("Backend server is offline (port 8000 not reachable). Start it with 'start-backend.bat' or 'npm run backend'.");
       }
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || `Live analysis failed with status ${res.status}`);
+      throw new Error(err.detail || err.error || `Live analysis failed with status ${res.status}`);
     }
 
     return await res.json();
@@ -287,7 +311,7 @@ export function connectLiveWebSocket(
         try {
           const data = JSON.parse(event.data);
           onMessage(data);
-        } catch {}
+        } catch { }
       };
       ws.onclose = () => {
         onClose?.();

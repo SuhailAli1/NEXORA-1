@@ -14,7 +14,7 @@ import { InitialLoadingScreen, TopNavigationLaser } from "./components/PageTrans
 export type PageRoute = "home" | "technology" | "scenarios" | "privacy";
 export type ViewMode = "site" | "app" | "theme";
 
-const VALID_TABS: DashboardTab[] = ["overview", "upload", "live", "report", "history", "settings"];
+const VALID_TABS: DashboardTab[] = ["overview", "upload", "record", "live", "report", "history", "settings"];
 
 export default function App() {
   const [view, setView] = useState<ViewMode>("site");
@@ -108,7 +108,7 @@ export default function App() {
         disableOnTouch={true}
       >
         <div
-          className="min-h-screen relative transition-colors duration-300 pb-20 md:pb-0 overflow-x-hidden"
+          className="min-h-dvh relative transition-colors duration-300 pb-20 md:pb-0 overflow-x-hidden"
           style={{
             backgroundColor: "var(--color-bg)",
             color: "var(--color-text)",

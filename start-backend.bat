@@ -9,10 +9,10 @@ set "PYTHON_EXE=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
 
 if exist "%PYTHON_EXE%" (
     echo Using Python: %PYTHON_EXE%
-    "%PYTHON_EXE%" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+    "%PYTHON_EXE%" -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 ) else (
     echo Searching for python in system PATH...
-    python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+    node scripts\run-backend.js
 )
 
 pause
